@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { trace } from '@opentelemetry/api';
 import { STATUS_CODES } from 'node:http';
 import { ERROR_HTTP_STATUS } from '../constants/api.constant';
 import { ErrorResponseDto } from '../dto/error.response.dto';
@@ -30,7 +31,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     const { httpAdapter } = this.httpAdapterHost;
     const response = host.switchToHttp().getResponse();
-    const body = this.toBody(exception);
+    const traceId = trace.getActiveSpan()?.spanContext().traceId;
+    const body: ErrorResponseDto = { ...this.toBody(exception), ...(traceId && { traceId }) };
     httpAdapter.reply(response, body, body.statusCode);
   }
 

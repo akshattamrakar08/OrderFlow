@@ -1,3 +1,4 @@
+import { Span, trace } from '@opentelemetry/api';
 import { GraphQLError } from 'graphql';
 import { ERROR_CODE } from '../common/enums/error.enum';
 import { DomainError } from '../common/errors/domain.error';
@@ -9,6 +10,8 @@ const wrap = (original: Error, code: string): { formatted: GraphQLError; error: 
 };
 
 describe('formatGraphQLError', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('keeps the message of a DomainError and adds its code', () => {
     const { formatted, error } = wrap(
       new DomainError(ERROR_CODE.NOT_FOUND, 'order not found'),
@@ -32,5 +35,15 @@ describe('formatGraphQLError', () => {
       extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
     }).toJSON();
     expect(formatGraphQLError(formatted, new GraphQLError('x'))).toEqual(formatted);
+  });
+
+  it('adds the trace id of the active span to the error extensions', () => {
+    const span = { spanContext: () => ({ traceId: 'abc123' }) } as unknown as Span;
+    jest.spyOn(trace, 'getActiveSpan').mockReturnValue(span);
+    const { formatted, error } = wrap(new Error('boom'), 'INTERNAL_SERVER_ERROR');
+    expect(formatGraphQLError(formatted.toJSON(), error).extensions).toEqual({
+      code: ERROR_CODE.INTERNAL_ERROR,
+      traceId: 'abc123',
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { ArgumentsHost, BadRequestException, NotFoundException } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { Span, trace } from '@opentelemetry/api';
 import { ERROR_CODE } from '../enums/error.enum';
 import { DomainError } from '../errors/domain.error';
 import { AllExceptionsFilter } from './all-exceptions.filter';
@@ -16,6 +17,8 @@ function setup(type = 'http') {
 }
 
 describe('AllExceptionsFilter', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('formats an HttpException', () => {
     const { filter, host, reply, response } = setup();
     filter.catch(new NotFoundException('order not found'), host);
@@ -61,5 +64,18 @@ describe('AllExceptionsFilter', () => {
     const { filter, host } = setup('graphql');
     const failure = new Error('boom');
     expect(() => filter.catch(failure, host)).toThrow(failure);
+  });
+
+  it('adds the trace id of the active span so the failure can be found in the logs', () => {
+    const span = { spanContext: () => ({ traceId: 'abc123' }) } as unknown as Span;
+    jest.spyOn(trace, 'getActiveSpan').mockReturnValue(span);
+    const { filter, host, reply } = setup();
+    filter.catch(new NotFoundException('missing'), host);
+    expect(reply.mock.calls[0][1]).toEqual({
+      statusCode: 404,
+      error: 'Not Found',
+      message: 'missing',
+      traceId: 'abc123',
+    });
   });
 });

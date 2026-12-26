@@ -77,6 +77,14 @@ For local development set `GRAPHQL_ALLOW_ARBITRARY_QUERIES=true` (the default in
 
 Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `BigInt` scalar for BIGINT fields (a string on the wire, a number in the app). Errors: business errors (`DomainError`) keep their message and carry their `ERROR_CODE`; unexpected errors are masked as "Internal server error".
 
+## Logging, tracing and metrics
+
+- **Logs:** structured JSON through Pino (`nestjs-pino`). Every log line for a request carries `trace_id` and `span_id`, added by the OpenTelemetry Pino instrumentation. Authorization and cookie headers are redacted, and `/health` calls are not logged. Set the level with `LOG_LEVEL`.
+- **Trace ids in errors:** every REST error body and GraphQL error (`extensions.traceId`) includes the `traceId` of the failed request. Paste it into the logs (`grep <traceId>`) to see everything that happened for that request.
+- **Traces:** OpenTelemetry instruments HTTP, Express, NestJS, GraphQL, MySQL and the cache client. Spans always exist locally; they are exported only if `OTEL_EXPORTER_OTLP_ENDPOINT` is set (OTLP over HTTP).
+- **Metrics:** Prometheus format at `http://<METRICS_HOST>:<METRICS_PORT>/metrics` (default `127.0.0.1:9464`), for example `http_server_request_duration` (request count, latency histogram, by method and status).
+- **Bootstrap order:** `src/telemetry/tracing.ts` is imported first in `main.ts` so the instrumentations can patch libraries before they load. Keep it first.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environment is validated once at startup (`src/config`), and every problem is reported together.
@@ -86,6 +94,10 @@ Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environ
 | `PORT` | `3000` | HTTP port |
 | `SHUTDOWN_TIMEOUT_MS` | `25000` | Hard limit for draining after SIGTERM/SIGINT |
 | `SHUTDOWN_DRAIN_DELAY_MS` | `0` | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
+| `OTEL_SERVICE_NAME` | `orderflow-api` | Service name on traces and metrics |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Optional OTLP/HTTP endpoint to export traces to |
+| `METRICS_HOST`, `METRICS_PORT` | `127.0.0.1`, `9464` | Where `/metrics` listens |
 | `GRAPHQL_ALLOW_ARBITRARY_QUERIES` | `false` | `true` allows raw queries, introspection and the landing page (local development only) |
 | `GRAPHQL_MAX_DEPTH` | `8` | Maximum GraphQL operation depth |
 | `DB_HOST`, `DB_PORT` | required | MySQL address (`terraform output db_host`, `db_port`) |

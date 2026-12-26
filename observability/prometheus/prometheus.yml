@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 10s
+
+scrape_configs:
+  # The API running as a container (docker compose --profile app up).
+  - job_name: orderflow-api
+    static_configs:
+      - targets: ["api:9464"]
+
+  # The API running on your machine (yarn start:api:dev). Shows as down when it is not running.
+  - job_name: orderflow-api-local
+    static_configs:
+      - targets: ["host.docker.internal:9464"]

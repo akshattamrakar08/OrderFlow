@@ -28,7 +28,8 @@ orderflow/
 │   └── index.ts              The single entry point apps use
 ├── infrastructure/
 │   └── terraform/            MySQL (RDS), Valkey (ElastiCache), SQS queues + DLQs
-├── docker-compose.yml        Floci (default), plus `liquibase` and `api` services run on demand
+├── observability/            Prometheus config, Grafana provisioning and the dashboard
+├── docker-compose.yml        Floci (default), plus `liquibase`, `api`, `prometheus`, `grafana` on demand
 ├── .claude/CODE_STANDARDS.md The coding standards for this project
 ├── .env.example              Environment variables (copy to .env)
 ├── package.json, tsconfig.json, nest-cli.json
@@ -109,6 +110,21 @@ Run these from the repository root, in order.
 | MySQL (database `orderflow`) | `localhost:7001` |
 | Valkey (cache) | `localhost:6379` |
 
+## Observability
+
+Logs, traces and metrics use OpenTelemetry and Pino (details in [apps/api/README.md](apps/api/README.md)). To see metrics and a dashboard:
+
+```bash
+docker compose up -d --build api prometheus grafana
+```
+
+| Tool | Address | Notes |
+| --- | --- | --- |
+| Grafana | `http://localhost:3001` | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`. The **OrderFlow API** dashboard is provisioned (request rate by status, latency p50/p95, 5xx ratio). |
+| Prometheus | `http://localhost:9090` | Scrapes the API container every 10 seconds. |
+
+Prometheus also tries the API running on your machine (`yarn start:api:dev`) at `host.docker.internal:9464`. For that, set `METRICS_HOST=0.0.0.0` in `.env` so the container can reach it; otherwise that target shows as down, which is harmless.
+
 ## Stop and reset
 
 ```bash
@@ -131,6 +147,7 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 | `yarn start:api` | Run the API once (loads `.env`) |
 | `docker compose run --rm liquibase` | Apply the database migrations (manual, local only) |
 | `docker compose up -d --build api` | Build and run the API container |
+| `docker compose up -d prometheus grafana` | Metrics and dashboards (see Observability) |
 | `yarn build` | Build the API into `dist/` |
 | `yarn typecheck:datastore` | Typecheck the data layer |
 | `yarn db:studio` | Browse the database as the read-only user |
