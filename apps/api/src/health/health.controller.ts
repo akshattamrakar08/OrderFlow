@@ -1,4 +1,4 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -8,6 +8,7 @@ import {
 import { HealthResponseDto } from './dto/health.response.dto';
 import { ReadinessResponseDto } from './dto/readiness.response.dto';
 import { HEALTH_ROUTE, HEALTH_STATUS } from './enums/health.enum';
+import type { Response } from 'express';
 import { HealthService } from './health.service';
 
 @ApiTags('health')
@@ -29,10 +30,11 @@ export class HealthController {
     description: 'A dependency is down, or shutdown has started',
     type: ReadinessResponseDto,
   })
-  async ready(): Promise<ReadinessResponseDto> {
+  async ready(@Res({ passthrough: true }) response: Response): Promise<ReadinessResponseDto> {
     const result = await this.healthService.checkReadiness();
     if (result.status !== HEALTH_STATUS.OK) {
-      throw new ServiceUnavailableException(result);
+      // Same body as 200, so callers can see which dependency failed.
+      response.status(HttpStatus.SERVICE_UNAVAILABLE);
     }
     return result;
   }

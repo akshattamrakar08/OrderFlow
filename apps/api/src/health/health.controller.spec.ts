@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import type { Response } from 'express';
 import { Test } from '@nestjs/testing';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { DEPENDENCY_STATUS, HEALTH_STATUS } from './enums/health.enum';
@@ -31,15 +31,28 @@ describe('HealthController', () => {
   });
 
   it('returns readiness when dependencies are up', async () => {
-    await expect(controller.ready()).resolves.toEqual({
+    const response = { status: jest.fn() } as unknown as Response;
+    await expect(controller.ready(response)).resolves.toEqual({
       status: HEALTH_STATUS.OK,
       database: DEPENDENCY_STATUS.UP,
       cache: DEPENDENCY_STATUS.UP,
     });
   });
 
-  it('responds 503 with the failing dependency when one is down', async () => {
+  it('answers 200 when everything is up', async () => {
+    const response = { status: jest.fn() } as unknown as Response;
+    await controller.ready(response);
+    expect(response.status).not.toHaveBeenCalled();
+  });
+
+  it('responds 503 but still returns which dependency is down', async () => {
     cache.ping.mockRejectedValue(new Error('down'));
-    await expect(controller.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    const response = { status: jest.fn() } as unknown as Response;
+    await expect(controller.ready(response)).resolves.toEqual({
+      status: HEALTH_STATUS.UNAVAILABLE,
+      database: DEPENDENCY_STATUS.UP,
+      cache: DEPENDENCY_STATUS.DOWN,
+    });
+    expect(response.status).toHaveBeenCalledWith(503);
   });
 });
