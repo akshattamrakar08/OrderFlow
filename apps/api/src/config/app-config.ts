@@ -7,9 +7,14 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
 const DEFAULT_SHUTDOWN_DRAIN_DELAY_MS = 0;
 const DEFAULT_DB_POOL_SIZE = 10;
+const DEFAULT_GRAPHQL_MAX_DEPTH = 8;
 
 const positiveInt = z.coerce.number().int().positive();
 const nonNegativeInt = z.coerce.number().int().min(0);
+const booleanString = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
 const requiredString = z.string().min(1);
 
 const envSchema = z.object({
@@ -22,6 +27,8 @@ const envSchema = z.object({
   [ENV_VAR.DB_PASSWORD]: requiredString,
   [ENV_VAR.DB_NAME]: requiredString,
   [ENV_VAR.DB_POOL_SIZE]: positiveInt.default(DEFAULT_DB_POOL_SIZE),
+  [ENV_VAR.GRAPHQL_ALLOW_ARBITRARY_QUERIES]: booleanString,
+  [ENV_VAR.GRAPHQL_MAX_DEPTH]: positiveInt.default(DEFAULT_GRAPHQL_MAX_DEPTH),
   [ENV_VAR.CACHE_DRIVER]: z.enum(CACHE_DRIVER).default(CACHE_DRIVER.REDIS_PROTOCOL),
   [ENV_VAR.CACHE_HOST]: requiredString,
   [ENV_VAR.CACHE_PORT]: positiveInt,
@@ -49,6 +56,10 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       password: values[ENV_VAR.DB_PASSWORD],
       database: values[ENV_VAR.DB_NAME],
       poolSize: values[ENV_VAR.DB_POOL_SIZE],
+    },
+    graphql: {
+      allowArbitraryQueries: values[ENV_VAR.GRAPHQL_ALLOW_ARBITRARY_QUERIES],
+      maxDepth: values[ENV_VAR.GRAPHQL_MAX_DEPTH],
     },
     cache: {
       driver: values[ENV_VAR.CACHE_DRIVER],

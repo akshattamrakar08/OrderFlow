@@ -26,6 +26,7 @@ describe('loadAppConfig', () => {
       database: 'orderflow',
       poolSize: 10,
     });
+    expect(config.graphql).toEqual({ allowArbitraryQueries: false, maxDepth: 8 });
     expect(config.cache).toEqual({
       driver: CACHE_DRIVER.REDIS_PROTOCOL,
       host: 'localhost',

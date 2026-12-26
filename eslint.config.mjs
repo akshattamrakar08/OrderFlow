@@ -40,5 +40,7 @@ export default defineConfig(
     },
   },
   { files: ['**/*.spec.ts'], languageOptions: { globals: globals.jest } },
+  // Command-line scripts print to the console on purpose.
+  { files: ['scripts/**/*.mjs'], rules: { 'no-console': 'off' } },
   prettier,
 );
