@@ -13,4 +13,11 @@ export class ErrorResponseDto {
     example: 'quantity must be a positive number',
   })
   message!: string | string[];
+
+  @ApiProperty({
+    required: false,
+    description: 'OpenTelemetry trace id of the failed request; find it in the logs.',
+    example: '4bf92f3577b34da6a3ce929d0e0e4736',
+  })
+  traceId?: string;
 }

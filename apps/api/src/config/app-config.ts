@@ -1,6 +1,6 @@
 import { CACHE_DRIVER } from '@datastore';
 import { z } from 'zod';
-import { ENV_VAR } from '../common/enums/runtime.enum';
+import { ENV_VAR, LOG_LEVEL } from '../common/enums/runtime.enum';
 import { AppConfig } from './interfaces/app-config.interface';
 
 const DEFAULT_PORT = 3000;
@@ -8,6 +8,9 @@ const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
 const DEFAULT_SHUTDOWN_DRAIN_DELAY_MS = 0;
 const DEFAULT_DB_POOL_SIZE = 10;
 const DEFAULT_GRAPHQL_MAX_DEPTH = 8;
+const DEFAULT_SERVICE_NAME = 'orderflow-api';
+const DEFAULT_METRICS_HOST = '127.0.0.1';
+const DEFAULT_METRICS_PORT = 9464;
 
 const positiveInt = z.coerce.number().int().positive();
 const nonNegativeInt = z.coerce.number().int().min(0);
@@ -29,6 +32,11 @@ const envSchema = z.object({
   [ENV_VAR.DB_POOL_SIZE]: positiveInt.default(DEFAULT_DB_POOL_SIZE),
   [ENV_VAR.GRAPHQL_ALLOW_ARBITRARY_QUERIES]: booleanString,
   [ENV_VAR.GRAPHQL_MAX_DEPTH]: positiveInt.default(DEFAULT_GRAPHQL_MAX_DEPTH),
+  [ENV_VAR.LOG_LEVEL]: z.enum(LOG_LEVEL).default(LOG_LEVEL.INFO),
+  [ENV_VAR.OTEL_SERVICE_NAME]: requiredString.default(DEFAULT_SERVICE_NAME),
+  [ENV_VAR.OTEL_EXPORTER_OTLP_ENDPOINT]: z.url().optional(),
+  [ENV_VAR.METRICS_HOST]: requiredString.default(DEFAULT_METRICS_HOST),
+  [ENV_VAR.METRICS_PORT]: positiveInt.default(DEFAULT_METRICS_PORT),
   [ENV_VAR.CACHE_DRIVER]: z.enum(CACHE_DRIVER).default(CACHE_DRIVER.REDIS_PROTOCOL),
   [ENV_VAR.CACHE_HOST]: requiredString,
   [ENV_VAR.CACHE_PORT]: positiveInt,
@@ -60,6 +68,13 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
     graphql: {
       allowArbitraryQueries: values[ENV_VAR.GRAPHQL_ALLOW_ARBITRARY_QUERIES],
       maxDepth: values[ENV_VAR.GRAPHQL_MAX_DEPTH],
+    },
+    logging: { level: values[ENV_VAR.LOG_LEVEL] },
+    telemetry: {
+      serviceName: values[ENV_VAR.OTEL_SERVICE_NAME],
+      otlpEndpoint: values[ENV_VAR.OTEL_EXPORTER_OTLP_ENDPOINT],
+      metricsHost: values[ENV_VAR.METRICS_HOST],
+      metricsPort: values[ENV_VAR.METRICS_PORT],
     },
     cache: {
       driver: values[ENV_VAR.CACHE_DRIVER],

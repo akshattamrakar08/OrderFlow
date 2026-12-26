@@ -1,5 +1,7 @@
+import './telemetry/tracing'; // must stay first: instruments libraries as they load
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 import { SHUTDOWN_SIGNAL } from './common/enums/runtime.enum';
@@ -10,7 +12,8 @@ const FORCED_SHUTDOWN_EXIT_CODE = 1;
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(PinoLogger));
   configureApp(app);
   const config = app.get<AppConfig>(CONFIG_TOKEN.APP_CONFIG);
   const signals = Object.values(SHUTDOWN_SIGNAL);
