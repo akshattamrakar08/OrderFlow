@@ -55,6 +55,28 @@ node --env-file=.env dist/apps/api/src/main.js
 - **Errors:** one shape for every failure, `{ "statusCode", "error", "message" }`, where `message` is a string or a list of validation messages. Services throw `DomainError` with an `ERROR_CODE` (mapped to an HTTP status in one table). Unexpected errors return a generic 500 and are logged, never leaked.
 - **BIGINT values:** use `@BigIntString()` on DTO fields for ids and amounts. They are numbers inside the app and strings on the wire; invalid, negative, non-canonical or unsafe values are rejected. Responses are serialized through the global `ClassSerializerInterceptor`, so return DTO class instances.
 
+## GraphQL
+
+Served at `POST /graphql`. REST and GraphQL are chosen per operation, never both for the same one: REST for commands and simple fixed-shape calls, GraphQL for read-heavy queries where clients choose fields. The only operation today is `apiInfo { name version }`, a placeholder that proves the wiring.
+
+**Persisted operations.** In production the server accepts only operations listed in `src/graphql/persisted-queries.manifest.json`. A client sends the hash instead of the query text:
+
+```json
+{ "operationName": "ApiInfo", "extensions": { "persistedQuery": { "version": 1, "sha256Hash": "<hash>" } } }
+```
+
+Unknown hashes and raw queries get HTTP 400, and any query text sent alongside a hash is ignored. Persisted operations are accepted over POST only. Introspection and the landing page are off.
+
+For local development set `GRAPHQL_ALLOW_ARBITRARY_QUERIES=true` (the default in `.env.example`) to allow raw queries, introspection and the landing page at `/graphql`.
+
+**Adding an operation:**
+
+1. Put the query in `src/graphql/operations/<name>.graphql` (one operation per file).
+2. Run `yarn graphql:manifest` and commit the updated manifest. A unit test fails if the manifest is stale.
+3. Give clients the new hash (the SHA-256 of the trimmed query text, as listed in the manifest).
+
+Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `BigInt` scalar for BIGINT fields (a string on the wire, a number in the app). Errors: business errors (`DomainError`) keep their message and carry their `ERROR_CODE`; unexpected errors are masked as "Internal server error".
+
 ## Configuration
 
 Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environment is validated once at startup (`src/config`), and every problem is reported together.
@@ -64,6 +86,8 @@ Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environ
 | `PORT` | `3000` | HTTP port |
 | `SHUTDOWN_TIMEOUT_MS` | `25000` | Hard limit for draining after SIGTERM/SIGINT |
 | `SHUTDOWN_DRAIN_DELAY_MS` | `0` | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
+| `GRAPHQL_ALLOW_ARBITRARY_QUERIES` | `false` | `true` allows raw queries, introspection and the landing page (local development only) |
+| `GRAPHQL_MAX_DEPTH` | `8` | Maximum GraphQL operation depth |
 | `DB_HOST`, `DB_PORT` | required | MySQL address (`terraform output db_host`, `db_port`) |
 | `DB_USER`, `DB_PASSWORD` | required | The **CRUD** database user (read and write data, no schema changes) |
 | `DB_NAME` | required | Database name |

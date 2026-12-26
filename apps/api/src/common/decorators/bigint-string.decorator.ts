@@ -2,27 +2,12 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, TransformationType } from 'class-transformer';
 import { Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
-
-const CANONICAL_UNSIGNED_INTEGER = /^(0|[1-9][0-9]*)$/;
-
-/**
- * Request: a canonical non-negative integer string within Number.MAX_SAFE_INTEGER becomes a
- * number; anything else (including JSON numbers) becomes NaN, which validation rejects.
- */
-export function parseBigIntString(value: unknown): number {
-  if (typeof value === 'string' && CANONICAL_UNSIGNED_INTEGER.test(value)) {
-    const parsed = Number(value);
-    if (Number.isSafeInteger(parsed)) {
-      return parsed;
-    }
-  }
-  return Number.NaN;
-}
+import { isBigIntNumber, parseBigIntString } from '../utils/bigint.util';
 
 @ValidatorConstraint({ name: 'isBigIntString', async: false })
 class IsBigIntStringConstraint implements ValidatorConstraintInterface {
   validate(value: unknown): boolean {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+    return isBigIntNumber(value);
   }
 
   defaultMessage(): string {
