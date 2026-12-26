@@ -48,6 +48,13 @@ yarn build
 node --env-file=.env dist/apps/api/src/main.js
 ```
 
+## API conventions
+
+- **Docs:** Swagger UI at `http://localhost:3000/docs`, OpenAPI JSON at `/docs-json`. Every endpoint and DTO is documented with Swagger decorators.
+- **Validation:** a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) validates every request DTO. Unknown properties are rejected.
+- **Errors:** one shape for every failure, `{ "statusCode", "error", "message" }`, where `message` is a string or a list of validation messages. Services throw `DomainError` with an `ERROR_CODE` (mapped to an HTTP status in one table). Unexpected errors return a generic 500 and are logged, never leaked.
+- **BIGINT values:** use `@BigIntString()` on DTO fields for ids and amounts. They are numbers inside the app and strings on the wire; invalid, negative, non-canonical or unsafe values are rejected. Responses are serialized through the global `ClassSerializerInterceptor`, so return DTO class instances.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environment is validated once at startup (`src/config`), and every problem is reported together.
