@@ -5,7 +5,7 @@ NestJS REST API. It connects to MySQL and Valkey (the cache) at startup and expo
 | Endpoint | Meaning |
 | --- | --- |
 | `GET /health` | Liveness: the process is up. Returns `{"status":"OK"}`. |
-| `GET /health/ready` | Readiness: MySQL and Valkey answer. Returns `{"status":"OK","database":"UP","cache":"UP"}`, or HTTP 503 with the failing dependency marked `DOWN`. |
+| `GET /health/ready` | Readiness: MySQL and Valkey answer. Returns `{"status":"OK","database":"UP","cache":"UP"}`, or HTTP 503 with the failing dependency marked `DOWN`. Once shutdown starts it returns 503 `{"status":"SHUTTING_DOWN","database":"UNKNOWN","cache":"UNKNOWN"}` without probing. |
 
 ## Prerequisites
 
@@ -56,6 +56,7 @@ Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environ
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
 | `SHUTDOWN_TIMEOUT_MS` | `25000` | Hard limit for draining after SIGTERM/SIGINT |
+| `SHUTDOWN_DRAIN_DELAY_MS` | `0` | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
 | `DB_HOST`, `DB_PORT` | required | MySQL address (`terraform output db_host`, `db_port`) |
 | `DB_USER`, `DB_PASSWORD` | required | The **CRUD** database user (read and write data, no schema changes) |
 | `DB_NAME` | required | Database name |
@@ -68,7 +69,7 @@ The app code only knows these variables, not whether the services are on Floci o
 
 ## Graceful shutdown
 
-On SIGTERM or SIGINT the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, then exits (exit code 143 for SIGTERM when run directly, 0 in a container, is expected). If draining exceeds `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
+On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional drain delay the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, then exits (exit code 143 for SIGTERM when run directly, 0 in a container, is expected). If draining exceeds `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
 
 ## Layout
 

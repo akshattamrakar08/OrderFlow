@@ -4,6 +4,7 @@ import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { DEPENDENCY_STATUS, HEALTH_STATUS } from './enums/health.enum';
 import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
+import { ShutdownCoordinator } from './shutdown.coordinator';
 
 describe('HealthController', () => {
   const database = { ping: jest.fn() };
@@ -17,6 +18,7 @@ describe('HealthController', () => {
       controllers: [HealthController],
       providers: [
         HealthService,
+        { provide: ShutdownCoordinator, useValue: { isShuttingDown: () => false } },
         { provide: DATASTORE_TOKEN.DATABASE, useValue: database },
         { provide: DATASTORE_TOKEN.CACHE, useValue: cache },
       ],

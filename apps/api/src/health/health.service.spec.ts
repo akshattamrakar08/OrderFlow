@@ -1,16 +1,23 @@
 import type { DatabaseConnection, CacheConnection } from '@datastore';
 import { DEPENDENCY_STATUS, HEALTH_STATUS } from './enums/health.enum';
 import { HealthService } from './health.service';
+import { ShutdownCoordinator } from './shutdown.coordinator';
 
 const healthy = (): { ping: jest.Mock } => ({ ping: jest.fn().mockResolvedValue(undefined) });
 const failing = (): { ping: jest.Mock } => ({
   ping: jest.fn().mockRejectedValue(new Error('connection refused')),
 });
 
-function build(database: { ping: jest.Mock }, cache: { ping: jest.Mock }): HealthService {
+function build(
+  database: { ping: jest.Mock },
+  cache: { ping: jest.Mock },
+  shuttingDown = false,
+): HealthService {
+  const shutdown = { isShuttingDown: () => shuttingDown } as unknown as ShutdownCoordinator;
   return new HealthService(
     database as unknown as DatabaseConnection,
     cache as unknown as CacheConnection,
+    shutdown,
   );
 }
 
@@ -45,5 +52,17 @@ describe('HealthService', () => {
       database: DEPENDENCY_STATUS.UP,
       cache: DEPENDENCY_STATUS.DOWN,
     });
+  });
+
+  it('reports shutting down without probing dependencies once shutdown has started', async () => {
+    const database = healthy();
+    const cache = healthy();
+    await expect(build(database, cache, true).checkReadiness()).resolves.toEqual({
+      status: HEALTH_STATUS.SHUTTING_DOWN,
+      database: DEPENDENCY_STATUS.UNKNOWN,
+      cache: DEPENDENCY_STATUS.UNKNOWN,
+    });
+    expect(database.ping).not.toHaveBeenCalled();
+    expect(cache.ping).not.toHaveBeenCalled();
   });
 });

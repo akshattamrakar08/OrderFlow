@@ -5,14 +5,17 @@ import { AppConfig } from './interfaces/app-config.interface';
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
+const DEFAULT_SHUTDOWN_DRAIN_DELAY_MS = 0;
 const DEFAULT_DB_POOL_SIZE = 10;
 
 const positiveInt = z.coerce.number().int().positive();
+const nonNegativeInt = z.coerce.number().int().min(0);
 const requiredString = z.string().min(1);
 
 const envSchema = z.object({
   [ENV_VAR.PORT]: positiveInt.default(DEFAULT_PORT),
   [ENV_VAR.SHUTDOWN_TIMEOUT_MS]: positiveInt.default(DEFAULT_SHUTDOWN_TIMEOUT_MS),
+  [ENV_VAR.SHUTDOWN_DRAIN_DELAY_MS]: nonNegativeInt.default(DEFAULT_SHUTDOWN_DRAIN_DELAY_MS),
   [ENV_VAR.DB_HOST]: requiredString,
   [ENV_VAR.DB_PORT]: positiveInt,
   [ENV_VAR.DB_USER]: requiredString,
@@ -38,6 +41,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
   return {
     port: values[ENV_VAR.PORT],
     shutdownTimeoutMs: values[ENV_VAR.SHUTDOWN_TIMEOUT_MS],
+    shutdownDrainDelayMs: values[ENV_VAR.SHUTDOWN_DRAIN_DELAY_MS],
     database: {
       host: values[ENV_VAR.DB_HOST],
       port: values[ENV_VAR.DB_PORT],
