@@ -14,6 +14,10 @@ export class DrizzleDatabaseConnection implements DatabaseConnection {
     private readonly pool: Pool,
   ) {}
 
+  async ping(): Promise<void> {
+    await this.pool.query('select 1');
+  }
+
   runInTransaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T> {
     return this.db.transaction((tx) => work(asTransaction(tx)));
   }

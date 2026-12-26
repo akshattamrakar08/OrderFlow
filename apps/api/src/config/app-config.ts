@@ -1,0 +1,56 @@
+import { CACHE_DRIVER } from '@datastore';
+import { z } from 'zod';
+import { ENV_VAR } from '../common/enums/runtime.enum';
+import { AppConfig } from './interfaces/app-config.interface';
+
+const DEFAULT_PORT = 3000;
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
+const DEFAULT_DB_POOL_SIZE = 10;
+
+const positiveInt = z.coerce.number().int().positive();
+const requiredString = z.string().min(1);
+
+const envSchema = z.object({
+  [ENV_VAR.PORT]: positiveInt.default(DEFAULT_PORT),
+  [ENV_VAR.SHUTDOWN_TIMEOUT_MS]: positiveInt.default(DEFAULT_SHUTDOWN_TIMEOUT_MS),
+  [ENV_VAR.DB_HOST]: requiredString,
+  [ENV_VAR.DB_PORT]: positiveInt,
+  [ENV_VAR.DB_USER]: requiredString,
+  [ENV_VAR.DB_PASSWORD]: requiredString,
+  [ENV_VAR.DB_NAME]: requiredString,
+  [ENV_VAR.DB_POOL_SIZE]: positiveInt.default(DEFAULT_DB_POOL_SIZE),
+  [ENV_VAR.CACHE_DRIVER]: z.enum(CACHE_DRIVER).default(CACHE_DRIVER.REDIS_PROTOCOL),
+  [ENV_VAR.CACHE_HOST]: requiredString,
+  [ENV_VAR.CACHE_PORT]: positiveInt,
+  [ENV_VAR.CACHE_PASSWORD]: z.string().min(1).optional(),
+});
+
+/** Validates the environment once at startup and fails fast, listing every problem. */
+export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
+  const result = envSchema.safeParse(env);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${problems}`);
+  }
+  const values = result.data;
+  return {
+    port: values[ENV_VAR.PORT],
+    shutdownTimeoutMs: values[ENV_VAR.SHUTDOWN_TIMEOUT_MS],
+    database: {
+      host: values[ENV_VAR.DB_HOST],
+      port: values[ENV_VAR.DB_PORT],
+      user: values[ENV_VAR.DB_USER],
+      password: values[ENV_VAR.DB_PASSWORD],
+      database: values[ENV_VAR.DB_NAME],
+      poolSize: values[ENV_VAR.DB_POOL_SIZE],
+    },
+    cache: {
+      driver: values[ENV_VAR.CACHE_DRIVER],
+      host: values[ENV_VAR.CACHE_HOST],
+      port: values[ENV_VAR.CACHE_PORT],
+      password: values[ENV_VAR.CACHE_PASSWORD],
+    },
+  };
+}

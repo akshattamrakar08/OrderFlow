@@ -22,11 +22,11 @@ output "db_username" {
   value = aws_db_instance.orderflow.username
 }
 
-output "valkey_host" {
+output "cache_host" {
   value = coalesce(var.connect_host_override, aws_elasticache_cluster.orderflow.cache_nodes[0].address)
 }
 
-output "valkey_port" {
+output "cache_port" {
   value = aws_elasticache_cluster.orderflow.cache_nodes[0].port
 }
 

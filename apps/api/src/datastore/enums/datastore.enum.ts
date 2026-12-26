@@ -1,0 +1,4 @@
+export enum DATASTORE_TOKEN {
+  DATABASE = 'DATABASE',
+  CACHE = 'CACHE',
+}

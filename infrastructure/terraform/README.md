@@ -1,6 +1,6 @@
 # Infrastructure (Terraform)
 
-Creates everything that is AWS-dependent: **MySQL** (RDS), **Valkey** (ElastiCache) and the **SQS queues with dead-letter queues**. Locally these run inside **Floci**, an AWS emulator. Moving to real AWS means changing variables here, not application code.
+Creates everything that is AWS-dependent: **MySQL** (RDS), **Valkey** (ElastiCache; the engine is the `cache_engine` variable, default `valkey`) and the **SQS queues with dead-letter queues**. Locally these run inside **Floci**, an AWS emulator. Moving to real AWS means changing variables here, not application code.
 
 ## What gets created
 
@@ -46,11 +46,19 @@ IAM roles and policies are not defined yet.
 | Output | Used for |
 | --- | --- |
 | `aws_endpoint_url` | `AWS_ENDPOINT_URL` (Floci only; `null` on AWS) |
-| `db_host`, `db_port`, `db_name`, `db_username` | Liquibase and the apps' database settings |
-| `valkey_host`, `valkey_port` | Valkey client |
+| `db_host`, `db_port`, `db_name`, `db_username` | Database settings (see the table below) |
+| `cache_host`, `cache_port` | Valkey client |
 | `queue_urls`, `dlq_urls` | SQS producers and consumers |
 
 Apps read these through environment variables. No host, port or queue URL is hardcoded in application code.
+
+| Terraform output | `.env` variable |
+| --- | --- |
+| `db_host`, `db_port` | `DB_HOST`, `DB_PORT` |
+| `db_name` | `DB_NAME` |
+| `cache_host`, `cache_port` | `CACHE_HOST`, `CACHE_PORT` |
+
+`db_username` and the `db_password` variable are the RDS **admin** account. They go in `DB_ADMIN_USER` and `DB_ADMIN_PASSWORD`, used only by `datastore/users/create-users.sh`. The apps use the separate CRUD user (`DB_USER`, `DB_PASSWORD`) that script creates.
 
 ## Stop and reset
 

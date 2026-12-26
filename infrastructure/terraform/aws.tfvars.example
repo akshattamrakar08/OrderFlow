@@ -2,4 +2,5 @@
 # connect_host_override unset. Pass the DB password with TF_VAR_db_password.
 db_subnet_group_name       = "your-db-subnet-group"
 db_security_group_ids      = ["sg-xxxxxxxx"]
-cache_parameter_group_name = "default.valkey8"
+cache_engine               = "valkey"          # or "redis"
+cache_parameter_group_name = "default.valkey8" # match the engine

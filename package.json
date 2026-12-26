@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "build": "nest build api",
-    "start:api": "nest start api",
-    "start:api:dev": "nest start api --watch",
+    "start:api": "node --env-file=.env node_modules/@nestjs/cli/bin/nest.js start api",
+    "start:api:dev": "node --env-file=.env node_modules/@nestjs/cli/bin/nest.js start api --watch",
     "typecheck:datastore": "tsc -p datastore/drizzle/tsconfig.json",
-    "db:studio": "drizzle-kit studio --config datastore/drizzle/drizzle.config.ts",
+    "db:studio": "node --env-file=.env node_modules/drizzle-kit/bin.cjs studio --config datastore/drizzle/drizzle.config.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{ts,js,mjs,json}\"",
@@ -21,9 +21,11 @@
     "@nestjs/core": "^12",
     "@nestjs/platform-express": "^12",
     "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.2.0",
     "mysql2": "^3.27.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

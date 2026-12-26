@@ -15,7 +15,7 @@
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist",
     "paths": {
-      "@datastore": ["./datastore/index.ts"]
+      "@datastore": ["./datastore/index"]
     },
     "rootDir": ".",
     "types": ["node", "jest"]
