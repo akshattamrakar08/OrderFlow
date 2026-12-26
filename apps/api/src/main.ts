@@ -1,4 +1,4 @@
-import './telemetry/tracing'; // must stay first: instruments libraries as they load
+import './telemetry/bootstrap'; // must stay first: instruments libraries as they load
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Logger as PinoLogger } from 'nestjs-pino';

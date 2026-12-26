@@ -40,6 +40,8 @@ export default defineConfig(
     },
   },
   { files: ['**/*.spec.ts'], languageOptions: { globals: globals.jest } },
+  // CommonJS config files may use require().
+  { files: ['*.config.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   // Command-line scripts print to the console on purpose.
   { files: ['scripts/**/*.mjs'], rules: { 'no-console': 'off' } },
   prettier,
