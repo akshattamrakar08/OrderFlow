@@ -8,7 +8,6 @@ datastore/
   enums/         DB enums, independent of any ORM
   drizzle/       Drizzle ORM implementation: schema, types, MySQL connection
   cache/         Cache connection utility (we run Valkey; the code is engine-agnostic, chosen by `CACHE_DRIVER`)
-  users/         create-users.sh: the three database users
   index.ts       The single entry point apps import
   liquibase.properties
 ```
@@ -32,13 +31,27 @@ Three users, each with only what it needs, on the `orderflow` database:
 | `dev.orderflow.crd.user2` | `DB_USER`, `DB_PASSWORD` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | The apps |
 | `dev.orderflow.alt.user3` | `LIQUIBASE_COMMAND_USERNAME`, `LIQUIBASE_COMMAND_PASSWORD` | CRUD plus `CREATE`, `ALTER`, `DROP`, `INDEX`, `REFERENCES` | Liquibase only |
 
-Create them once MySQL is up, from the repository root (it connects as the RDS admin user from `.env`, `DB_ADMIN_USER` / `DB_ADMIN_PASSWORD`):
+Create them **once, by hand**, after MySQL is up, connected as the RDS admin user (`DB_ADMIN_USER` / `DB_ADMIN_PASSWORD` in `.env`):
 
 ```bash
-datastore/users/create-users.sh
+docker run --rm -it --network host mysql:8.0 mysql --protocol=TCP -h 127.0.0.1 -P 7001 -u orderflow -p
 ```
 
-It is safe to re-run: each user is dropped and recreated, so privileges always match the script. Re-run it after changing a password in `.env`. Passwords live only in your git-ignored `.env`. The apps never get schema-changing rights, and the read-only user cannot change data.
+Then run this, with the passwords from your `.env` in place of the placeholders:
+
+```sql
+CREATE USER 'dev.orderflow.rd.user1'@'%' IDENTIFIED BY '<DB_READONLY_PASSWORD>';
+GRANT SELECT ON `orderflow`.* TO 'dev.orderflow.rd.user1'@'%';
+
+CREATE USER 'dev.orderflow.crd.user2'@'%' IDENTIFIED BY '<DB_PASSWORD>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `orderflow`.* TO 'dev.orderflow.crd.user2'@'%';
+
+CREATE USER 'dev.orderflow.alt.user3'@'%' IDENTIFIED BY '<LIQUIBASE_COMMAND_PASSWORD>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+  ON `orderflow`.* TO 'dev.orderflow.alt.user3'@'%';
+```
+
+Floci keeps nothing between restarts, so after a reset (new MySQL) do this again. Passwords live only in your git-ignored `.env`. The apps never get schema-changing rights, and the read-only user cannot change data.
 
 ## Apply the migrations
 
@@ -46,18 +59,17 @@ From the repository root:
 
 ```bash
 cp .env.example .env   # first time only
-docker run --rm --network host --env-file .env -e INSTALL_MYSQL=true \
-  -v "$PWD/datastore:/liquibase/changelog" liquibase/liquibase:latest \
-  --search-path=/liquibase/changelog \
-  --changelog-file=schema/db.changelog-master.yaml update
+docker compose run --rm liquibase
 ```
 
-- `INSTALL_MYSQL=true` is required: the Liquibase 5 image does not include the MySQL driver.
-- `--network host` lets the container reach `localhost:7001` (Linux).
-- Liquibase runs as the alter user, taken from `.env`. Running it again is safe. Applied changesets are skipped.
+Migrations are run **manually, on your machine** (and by hand for other environments). Nothing starts them automatically: `docker compose up` does not, and CI does not.
+
+- The `liquibase` service is defined in `docker-compose.yml` (profile `migrate`). It connects to MySQL through the Floci container as the alter user from `.env`, and mounts `datastore/` read-only.
+- The Liquibase 5 image has no MySQL driver, so the service sets `INSTALL_MYSQL=true`.
+- Running it again is safe. Applied changesets are skipped.
 - If the connection is refused right after Terraform finished, wait a few seconds: MySQL reports ready slightly early.
 
-Use `status` or `rollback-count 1` in place of `update` to inspect or undo the last changeset (every changeset has a rollback).
+To inspect or undo the last changeset, override the command, for example `docker compose run --rm liquibase --search-path=/liquibase/changelog --changelog-file=schema/db.changelog-master.yaml status` (or `rollback-count 1`). Every changeset has a rollback.
 
 ## Add a migration
 

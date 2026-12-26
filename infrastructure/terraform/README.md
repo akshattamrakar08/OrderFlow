@@ -58,7 +58,7 @@ Apps read these through environment variables. No host, port or queue URL is har
 | `db_name` | `DB_NAME` |
 | `cache_host`, `cache_port` | `CACHE_HOST`, `CACHE_PORT` |
 
-`db_username` and the `db_password` variable are the RDS **admin** account. They go in `DB_ADMIN_USER` and `DB_ADMIN_PASSWORD`, used only by `datastore/users/create-users.sh`. The apps use the separate CRUD user (`DB_USER`, `DB_PASSWORD`) that script creates.
+`db_username` and the `db_password` variable are the RDS **admin** account. They go in `DB_ADMIN_USER` and `DB_ADMIN_PASSWORD` and are used only to create the other database users by hand. The apps use the separate CRUD user (`DB_USER`, `DB_PASSWORD`) that script creates.
 
 ## Stop and reset
 

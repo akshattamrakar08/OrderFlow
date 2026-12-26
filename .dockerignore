@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+.husky
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+infrastructure
+*.tfstate*
+.terraform
+.yarn/cache
+.yarn/install-state.gz
+**/*.spec.ts

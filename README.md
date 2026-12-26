@@ -25,11 +25,10 @@ orderflow/
 │   ├── enums/                DB enums, independent of any ORM
 │   ├── drizzle/              Drizzle ORM implementation (schema, row types, MySQL connection)
 │   ├── cache/                Cache connection utility (code is engine-agnostic; we run Valkey)
-│   ├── users/                create-users.sh: the 3 database users (read-only, CRUD, alter)
 │   └── index.ts              The single entry point apps use
 ├── infrastructure/
 │   └── terraform/            MySQL (RDS), Valkey (ElastiCache), SQS queues + DLQs
-├── docker-compose.yml        Runs Floci, the local AWS emulator
+├── docker-compose.yml        Floci (default), plus `liquibase` and `api` services run on demand
 ├── .claude/CODE_STANDARDS.md The coding standards for this project
 ├── .env.example              Environment variables (copy to .env)
 ├── package.json, tsconfig.json, nest-cli.json
@@ -78,29 +77,27 @@ Run these from the repository root, in order.
    cd infrastructure/terraform && terraform init && terraform apply -var-file=floci.tfvars && cd ../..
    ```
 
-4. Create the three database users (read-only, CRUD, alter). The script generates nothing: it uses the passwords in your `.env`:
-
-   ```bash
-   datastore/users/create-users.sh
-   ```
-
-   If the connection is refused right after step 3, wait a few seconds and run it again. MySQL reports ready slightly before it accepts connections.
+4. Create the three database users (read-only, CRUD, alter) once, by hand as the admin user. The SQL is in [datastore/README.md](datastore/README.md#database-users). Floci forgets everything when it restarts, so repeat this after a reset.
 
 5. Create the database tables (Liquibase runs as the alter user):
 
    ```bash
-   docker run --rm --network host --env-file .env -e INSTALL_MYSQL=true \
-     -v "$PWD/datastore:/liquibase/changelog" liquibase/liquibase:latest \
-     --search-path=/liquibase/changelog \
-     --changelog-file=schema/db.changelog-master.yaml update
+   docker compose run --rm liquibase
    ```
 
+   Migrations are run manually and only on your machine. They are not part of `docker compose up` or CI.
 
 6. Start the API (it loads `.env` and connects as the CRUD user):
 
    ```bash
    yarn start:api:dev
    curl http://localhost:3000/health/ready
+   ```
+
+   Or run it in a container instead:
+
+   ```bash
+   docker compose up -d --build api
    ```
 
 ### Where things listen locally
@@ -132,6 +129,8 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 | --- | --- |
 | `yarn start:api:dev` | Run the API in watch mode (loads `.env`) |
 | `yarn start:api` | Run the API once (loads `.env`) |
+| `docker compose run --rm liquibase` | Apply the database migrations (manual, local only) |
+| `docker compose up -d --build api` | Build and run the API container |
 | `yarn build` | Build the API into `dist/` |
 | `yarn typecheck:datastore` | Typecheck the data layer |
 | `yarn db:studio` | Browse the database as the read-only user |
