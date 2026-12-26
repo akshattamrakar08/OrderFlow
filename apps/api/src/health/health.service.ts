@@ -3,6 +3,7 @@ import type { DatabaseConnection, CacheConnection } from '@datastore';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { DEPENDENCY_STATUS, HEALTH_STATUS } from './enums/health.enum';
 import { HealthCheckResult, ReadinessResult } from './interfaces/health.interface';
+import { ShutdownCoordinator } from './shutdown.coordinator';
 
 const PROBE_TIMEOUT_MS = 2_000;
 
@@ -11,6 +12,7 @@ export class HealthService {
   constructor(
     @Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection,
     @Inject(DATASTORE_TOKEN.CACHE) private readonly cache: CacheConnection,
+    private readonly shutdown: ShutdownCoordinator,
   ) {}
 
   /** Liveness: the process is up. Checks no dependencies. */
@@ -20,6 +22,14 @@ export class HealthService {
 
   /** Readiness: the dependencies this API needs are reachable. */
   async checkReadiness(): Promise<ReadinessResult> {
+    if (this.shutdown.isShuttingDown()) {
+      // Dependencies may already be closing; do not probe them.
+      return {
+        status: HEALTH_STATUS.SHUTTING_DOWN,
+        database: DEPENDENCY_STATUS.UNKNOWN,
+        cache: DEPENDENCY_STATUS.UNKNOWN,
+      };
+    }
     const [database, cache] = await Promise.all([
       this.probe(() => this.database.ping()),
       this.probe(() => this.cache.ping()),

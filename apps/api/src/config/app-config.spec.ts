@@ -17,6 +17,7 @@ describe('loadAppConfig', () => {
     const config = loadAppConfig(validEnv);
     expect(config.port).toBe(3000);
     expect(config.shutdownTimeoutMs).toBe(25_000);
+    expect(config.shutdownDrainDelayMs).toBe(0);
     expect(config.database).toEqual({
       host: 'localhost',
       port: 7001,

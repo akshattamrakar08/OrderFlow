@@ -54,6 +54,7 @@ services:
     environment:
       PORT: "3000"
       SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-25000}
+      SHUTDOWN_DRAIN_DELAY_MS: ${SHUTDOWN_DRAIN_DELAY_MS:-0}
       DB_HOST: floci
       DB_PORT: ${DB_PORT}
       DB_NAME: ${DB_NAME}
