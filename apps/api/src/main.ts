@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
 import { SHUTDOWN_SIGNAL } from './common/enums/runtime.enum';
 import { CONFIG_TOKEN } from './config/enums/config.enum';
 import { AppConfig } from './config/interfaces/app-config.interface';
@@ -10,6 +11,7 @@ const FORCED_SHUTDOWN_EXIT_CODE = 1;
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
+  configureApp(app);
   const config = app.get<AppConfig>(CONFIG_TOKEN.APP_CONFIG);
   const signals = Object.values(SHUTDOWN_SIGNAL);
 
