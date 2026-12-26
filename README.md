@@ -8,7 +8,7 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 
 | Piece | State |
 | --- | --- |
-| `apps/api` with `GET /health` | Working |
+| `apps/api` with `/health` and `/health/ready` (checks MySQL and Valkey) | Working |
 | MySQL schema (7 tables, Liquibase) and Drizzle schema | Working |
 | Terraform for MySQL, Valkey, SQS + DLQs on Floci | Working |
 | Order endpoints, outbox publisher, workers, workflow, DAOs | Not built yet |
@@ -19,11 +19,13 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 ```txt
 orderflow/
 ├── apps/
-│   └── api/                  NestJS REST API (today: GET /health)
+│   └── api/                  NestJS REST API (today: /health and /health/ready)
 ├── datastore/                The data layer; apps import it only as `@datastore`
 │   ├── schema/               Liquibase migrations (source of truth for the database)
 │   ├── enums/                DB enums, independent of any ORM
-│   ├── drizzle/              Drizzle ORM implementation (schema, row types, connection)
+│   ├── drizzle/              Drizzle ORM implementation (schema, row types, MySQL connection)
+│   ├── cache/                Cache connection utility (code is engine-agnostic; we run Valkey)
+│   ├── users/                create-users.sh: the 3 database users (read-only, CRUD, alter)
 │   └── index.ts              The single entry point apps use
 ├── infrastructure/
 │   └── terraform/            MySQL (RDS), Valkey (ElastiCache), SQS queues + DLQs
@@ -76,7 +78,15 @@ Run these from the repository root, in order.
    cd infrastructure/terraform && terraform init && terraform apply -var-file=floci.tfvars && cd ../..
    ```
 
-4. Create the database tables:
+4. Create the three database users (read-only, CRUD, alter). The script generates nothing: it uses the passwords in your `.env`:
+
+   ```bash
+   datastore/users/create-users.sh
+   ```
+
+   If the connection is refused right after step 3, wait a few seconds and run it again. MySQL reports ready slightly before it accepts connections.
+
+5. Create the database tables (Liquibase runs as the alter user):
 
    ```bash
    docker run --rm --network host --env-file .env -e INSTALL_MYSQL=true \
@@ -85,13 +95,12 @@ Run these from the repository root, in order.
      --changelog-file=schema/db.changelog-master.yaml update
    ```
 
-   If the connection is refused right after step 3, wait a few seconds and run it again. MySQL reports ready slightly before it accepts connections.
 
-5. Start the API:
+6. Start the API (it loads `.env` and connects as the CRUD user):
 
    ```bash
    yarn start:api:dev
-   curl http://localhost:3000/health
+   curl http://localhost:3000/health/ready
    ```
 
 ### Where things listen locally
@@ -101,7 +110,7 @@ Run these from the repository root, in order.
 | API | `localhost:3000` |
 | Floci (AWS APIs, SQS queues) | `localhost:4566` |
 | MySQL (database `orderflow`) | `localhost:7001` |
-| Valkey | `localhost:6379` |
+| Valkey (cache) | `localhost:6379` |
 
 ## Stop and reset
 
@@ -121,10 +130,11 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 
 | Command | What it does |
 | --- | --- |
-| `yarn start:api:dev` | Run the API in watch mode |
+| `yarn start:api:dev` | Run the API in watch mode (loads `.env`) |
+| `yarn start:api` | Run the API once (loads `.env`) |
 | `yarn build` | Build the API into `dist/` |
 | `yarn typecheck:datastore` | Typecheck the data layer |
-| `yarn db:studio` | Browse the database (needs `DATABASE_URL` in `.env`) |
+| `yarn db:studio` | Browse the database as the read-only user |
 | `yarn lint` / `yarn lint:fix` | Run ESLint (and auto-fix) |
 | `yarn format` / `yarn format:check` | Run Prettier (write / check only) |
 | `yarn test` | Run the Jest tests |
@@ -136,7 +146,6 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 
 ## More detail
 
-- [Coding standards](.claude/CODE_STANDARDS.md)
 - [API](apps/api/README.md)
 - [Datastore and migrations](datastore/README.md)
 - [Terraform and moving to AWS](infrastructure/terraform/README.md)

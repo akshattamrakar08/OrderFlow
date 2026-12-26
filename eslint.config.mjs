@@ -29,6 +29,7 @@ export default defineConfig(
                 'drizzle-orm/*',
                 'mysql2',
                 'mysql2/*',
+                'ioredis',
                 '**/datastore/drizzle/**',
               ],
               message: 'Import from "@datastore" only. Apps must not depend on the ORM or driver.',

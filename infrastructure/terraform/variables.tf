@@ -25,7 +25,7 @@ variable "floci_endpoint" {
 }
 
 variable "connect_host_override" {
-  description = "Host the apps should use for MySQL and Valkey instead of the address AWS reports. Floci: \"localhost\". AWS: null."
+  description = "Host the apps should use for MySQL and the cache instead of the address AWS reports. Floci: \"localhost\". AWS: null."
   type        = string
   default     = null
 }
@@ -74,7 +74,13 @@ variable "db_security_group_ids" {
   default     = null
 }
 
-# ---- Valkey (ElastiCache) ----
+# ---- Cache (ElastiCache) ----
+variable "cache_engine" {
+  description = "Cache engine: \"valkey\" or \"redis\". The apps only need a Redis-protocol server."
+  type        = string
+  default     = "valkey"
+}
+
 variable "cache_cluster_id" {
   type    = string
   default = "orderflow-cache"
@@ -86,7 +92,7 @@ variable "cache_node_type" {
 }
 
 variable "cache_parameter_group_name" {
-  description = "AWS requires one for Valkey (e.g. default.valkey8). Floci does not."
+  description = "AWS requires one for the engine (e.g. default.valkey8 or default.redis7). Floci does not."
   type        = string
   default     = null
 }
