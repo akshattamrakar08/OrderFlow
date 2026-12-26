@@ -1,0 +1,43 @@
+import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
+import prettier from 'eslint-config-prettier';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  { ignores: ['dist', 'node_modules', '.yarn', 'coverage', 'infrastructure'] },
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  {
+    languageOptions: { globals: globals.node },
+    rules: {
+      'no-console': 'error',
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
+    // Apps must not know which ORM is used: they import only from `@datastore`.
+    files: ['apps/**/*.ts', 'libs/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'drizzle-orm',
+                'drizzle-orm/*',
+                'mysql2',
+                'mysql2/*',
+                '**/datastore/drizzle/**',
+              ],
+              message: 'Import from "@datastore" only. Apps must not depend on the ORM or driver.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  { files: ['**/*.spec.ts'], languageOptions: { globals: globals.jest } },
+  prettier,
+);

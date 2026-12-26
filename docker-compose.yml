@@ -1,0 +1,15 @@
+# Local AWS: Floci emulates SQS, IAM, RDS (MySQL) and ElastiCache (Valkey).
+# MySQL and Valkey are NOT run here: Terraform creates them inside Floci,
+# and Floci starts their containers through the Docker socket.
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: orderflow-floci
+    user: root
+    ports:
+      - "4566:4566"           # AWS API (SQS, IAM, RDS, ElastiCache, ...)
+      - "6379-6399:6379-6399" # ElastiCache (Valkey) proxy ports
+      - "7001-7099:7001-7099" # RDS (MySQL) proxy ports
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped

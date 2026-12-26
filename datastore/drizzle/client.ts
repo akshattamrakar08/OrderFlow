@@ -1,0 +1,41 @@
+import { drizzle, MySql2Database } from 'drizzle-orm/mysql2';
+import { createPool, Pool } from 'mysql2/promise';
+import type { DatabaseConnection, DatabaseOptions } from './interfaces/database.interface';
+import * as schema from './schema';
+import type { Transaction } from './types/transaction.type';
+import { asTransaction, DrizzleDatabase } from './utils/transaction.util';
+
+const DEFAULT_POOL_SIZE = 10;
+
+/** Drizzle-backed implementation. Internal: DAOs in this folder use `db`; apps never see it. */
+export class DrizzleDatabaseConnection implements DatabaseConnection {
+  constructor(
+    readonly db: DrizzleDatabase,
+    private readonly pool: Pool,
+  ) {}
+
+  runInTransaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T> {
+    return this.db.transaction((tx) => work(asTransaction(tx)));
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+}
+
+/**
+ * Builds the connection from plain options. Reads no environment variables;
+ * callers pass validated config and close the connection on shutdown.
+ */
+export function createDatabase(options: DatabaseOptions): DatabaseConnection {
+  const pool = createPool({
+    host: options.host,
+    port: options.port,
+    user: options.user,
+    password: options.password,
+    database: options.database,
+    connectionLimit: options.poolSize ?? DEFAULT_POOL_SIZE,
+  });
+  const db: MySql2Database<typeof schema> = drizzle(pool, { schema, mode: 'default' });
+  return new DrizzleDatabaseConnection(db, pool);
+}
