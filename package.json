@@ -1,0 +1,51 @@
+{
+  "name": "orderflow",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "build": "nest build api",
+    "start:api": "nest start api",
+    "start:api:dev": "nest start api --watch",
+    "typecheck:datastore": "tsc -p datastore/drizzle/tsconfig.json",
+    "db:studio": "drizzle-kit studio --config datastore/drizzle/drizzle.config.ts",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,js,mjs,json}\"",
+    "format:check": "prettier --check \"**/*.{ts,js,mjs,json}\"",
+    "test": "jest",
+    "postinstall": "husky",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12",
+    "@nestjs/core": "^12",
+    "@nestjs/platform-express": "^12",
+    "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.27.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nestjs/cli": "^12",
+    "@nestjs/testing": "^12.7.6",
+    "@swc/core": "^1.16.32",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "husky": "^9.1.7",
+    "jest": "^30.5.2",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

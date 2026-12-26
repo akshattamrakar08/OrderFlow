@@ -1,0 +1,9 @@
+export enum ENV_VAR {
+  PORT = 'PORT',
+  SHUTDOWN_TIMEOUT_MS = 'SHUTDOWN_TIMEOUT_MS',
+}
+
+export enum SHUTDOWN_SIGNAL {
+  SIGTERM = 'SIGTERM',
+  SIGINT = 'SIGINT',
+}
