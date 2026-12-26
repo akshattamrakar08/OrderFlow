@@ -6,5 +6,7 @@ module.exports = {
   // Nest 12 ships ES modules, so Jest must transform @nestjs packages too.
   transform: { '^.+\\.[tj]s$': '@swc/jest' },
   transformIgnorePatterns: ['/node_modules/(?!@nestjs/)'],
+  // Integration tests need the local MySQL and run via `yarn test:integration`, never in the default run or CI.
+  testPathIgnorePatterns: ['/node_modules/', '\\.integration\\.spec\\.ts$'],
   moduleNameMapper: { '^@datastore$': '<rootDir>/datastore/index.ts' },
 };

@@ -153,7 +153,8 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 | `yarn db:studio` | Browse the database as the read-only user |
 | `yarn lint` / `yarn lint:fix` | Run ESLint (and auto-fix) |
 | `yarn format` / `yarn format:check` | Run Prettier (write / check only) |
-| `yarn test` | Run the Jest tests |
+| `yarn test` | Unit and Supertest e2e tests. No infrastructure needed; this is what CI runs |
+| `yarn test:integration` | Tests against the real local MySQL (needs Floci, Terraform, users and migrations done; loads `.env`) |
 | `yarn typecheck` | Typecheck the whole project (apps, datastore, specs) |
 
 ## Commit checks

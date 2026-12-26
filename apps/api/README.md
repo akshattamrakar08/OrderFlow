@@ -83,7 +83,7 @@ Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `Bi
 - **Trace ids in errors:** every REST error body and GraphQL error (`extensions.traceId`) includes the `traceId` of the failed request. Paste it into the logs (`grep <traceId>`) to see everything that happened for that request.
 - **Traces:** OpenTelemetry instruments HTTP, Express, NestJS, GraphQL, MySQL and the cache client. Spans always exist locally; they are exported only if `OTEL_EXPORTER_OTLP_ENDPOINT` is set (OTLP over HTTP).
 - **Metrics:** Prometheus format at `http://<METRICS_HOST>:<METRICS_PORT>/metrics` (default `127.0.0.1:9464`), for example `http_server_request_duration` (request count, latency histogram, by method and status).
-- **Bootstrap order:** `src/telemetry/tracing.ts` is imported first in `main.ts` so the instrumentations can patch libraries before they load. Keep it first.
+- **Bootstrap order:** `src/telemetry/bootstrap.ts` is imported first in `main.ts` so the instrumentations can patch libraries before they load. Keep it first.
 
 ## Configuration
 
@@ -113,6 +113,12 @@ The app code only knows these variables, not whether the services are on Floci o
 ## Graceful shutdown
 
 On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional drain delay the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, then exits (exit code 143 for SIGTERM when run directly, 0 in a container, is expected). If draining exceeds `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
+
+## Tests
+
+- **Unit tests** sit next to the code (`*.spec.ts`).
+- **e2e tests** (`apps/api/test/app.e2e.spec.ts`, Supertest) boot the real `AppModule`, with the database and cache replaced by fakes (`test/support/create-test-app.ts`), so they need no infrastructure. They cover health and readiness (including shutdown), the error shape, validation, BIGINT serialization, Swagger, and GraphQL in both production (persisted only) and local mode. A test-only controller (`test/support/test.controller.ts`) exercises validation and error paths.
+- Run both with `yarn test`. They are what CI runs. The MySQL integration tests are separate (see `datastore/README.md`).
 
 ## Layout
 

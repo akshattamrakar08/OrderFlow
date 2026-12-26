@@ -89,6 +89,16 @@ Apps get both connections from `@datastore`, built from plain options (no env re
 
 Neither exposes the underlying library (Drizzle, `mysql2`, `ioredis`). The API wires them up in `apps/api/src/datastore`.
 
+## Integration tests
+
+`datastore/drizzle/test/database.integration.spec.ts` runs against the real local MySQL as the CRUD user from `.env`:
+
+```bash
+yarn test:integration
+```
+
+It needs Floci running with MySQL, the users created and the migrations applied. It covers the connection and `ping`, transaction commit and rollback, the auto-increment offsets, the constraints the reliability design depends on (the `processed_messages` unique key, foreign keys, the quantity check, enums), the last-item race (20 concurrent buyers, exactly one wins; stock never goes negative), and that the application user cannot change the schema. Each test cleans up the rows it creates. These tests are not part of `yarn test` and do not run in CI. DAO tests will be added here as the DAOs are written.
+
 ## Drizzle
 
 - `drizzle/schema/` one file per table, `drizzle/types/` row types, `drizzle/index.ts` the public surface.
