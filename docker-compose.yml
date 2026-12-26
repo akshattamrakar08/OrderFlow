@@ -1,15 +1,69 @@
 # Local AWS: Floci emulates SQS, IAM, RDS (MySQL) and ElastiCache (Valkey).
 # MySQL and Valkey are NOT run here: Terraform creates them inside Floci,
 # and Floci starts their containers through the Docker socket.
+#
+#   docker compose up -d                   Floci only (the default)
+#   docker compose run --rm liquibase      apply the database migrations
+#   docker compose up -d --build api       the API container
+#
+# Containers reach MySQL and Valkey through the Floci container (hostname `floci`).
+# Each service receives only the variables it needs from .env, never the admin or
+# alter credentials unless it is the migration job.
 services:
   floci:
     image: floci/floci:latest
     container_name: orderflow-floci
     user: root
     ports:
-      - "4566:4566"           # AWS API (SQS, IAM, RDS, ElastiCache, ...)
+      - "4566:4566" # AWS API (SQS, IAM, RDS, ElastiCache, ...)
       - "6379-6399:6379-6399" # ElastiCache (Valkey) proxy ports
       - "7001-7099:7001-7099" # RDS (MySQL) proxy ports
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+  # Applies datastore/schema with Liquibase as the ALTER user. Run on demand.
+  liquibase:
+    profiles: ["migrate"]
+    image: liquibase/liquibase:5.0.5
+    depends_on:
+      floci:
+        condition: service_healthy
+    environment:
+      INSTALL_MYSQL: "true" # the Liquibase 5 image has no MySQL driver
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://floci:${DB_PORT}/${DB_NAME}
+      LIQUIBASE_COMMAND_USERNAME: ${LIQUIBASE_COMMAND_USERNAME}
+      LIQUIBASE_COMMAND_PASSWORD: ${LIQUIBASE_COMMAND_PASSWORD}
+    volumes:
+      - ./datastore:/liquibase/changelog:ro
+    command:
+      - --search-path=/liquibase/changelog
+      - --changelog-file=schema/db.changelog-master.yaml
+      - update
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: orderflow-api:local
+    container_name: orderflow-api
+    depends_on:
+      floci:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-25000}
+      DB_HOST: floci
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CACHE_DRIVER: ${CACHE_DRIVER:-REDIS_PROTOCOL}
+      CACHE_HOST: floci
+      CACHE_PORT: ${CACHE_PORT}
+    ports:
+      - "${PORT:-3000}:3000"
+    stop_grace_period: 30s # longer than SHUTDOWN_TIMEOUT_MS
     restart: unless-stopped

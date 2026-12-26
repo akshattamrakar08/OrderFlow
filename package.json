@@ -13,7 +13,7 @@
     "format": "prettier --write \"**/*.{ts,js,mjs,json}\"",
     "format:check": "prettier --check \"**/*.{ts,js,mjs,json}\"",
     "test": "jest",
-    "postinstall": "husky",
+    "postinstall": "husky || true",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

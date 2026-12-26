@@ -31,6 +31,14 @@ curl http://localhost:3000/health
 curl http://localhost:3000/health/ready
 ```
 
+To run it in a container instead (after Floci, Terraform, the users and the migrations are done):
+
+```bash
+docker compose up -d --build api
+```
+
+The image is built from `apps/api/Dockerfile` (multi-stage, runs as a non-root user, production dependencies only). The container reaches MySQL and Valkey through the Floci container and receives only the CRUD user's credentials. Stop it with `docker compose stop api`; it drains in-flight requests first.
+
 The API fails to start, with a clear message, if the environment is invalid or MySQL or Valkey cannot be reached.
 
 Run a production build instead:
@@ -60,7 +68,7 @@ The app code only knows these variables, not whether the services are on Floci o
 
 ## Graceful shutdown
 
-On SIGTERM or SIGINT the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, then exits (exit code 143 for SIGTERM is expected). If draining exceeds `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
+On SIGTERM or SIGINT the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, then exits (exit code 143 for SIGTERM when run directly, 0 in a container, is expected). If draining exceeds `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
 
 ## Layout
 
