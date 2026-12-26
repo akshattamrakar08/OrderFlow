@@ -20,18 +20,3 @@ export enum ENV_VAR {
   CACHE_PORT = 'CACHE_PORT',
   CACHE_PASSWORD = 'CACHE_PASSWORD',
 }
-
-export enum LOG_LEVEL {
-  FATAL = 'fatal',
-  ERROR = 'error',
-  WARN = 'warn',
-  INFO = 'info',
-  DEBUG = 'debug',
-  TRACE = 'trace',
-  SILENT = 'silent',
-}
-
-export enum SHUTDOWN_SIGNAL {
-  SIGTERM = 'SIGTERM',
-  SIGINT = 'SIGINT',
-}

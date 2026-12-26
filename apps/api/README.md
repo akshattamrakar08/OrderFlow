@@ -122,4 +122,4 @@ On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional dr
 
 ## Layout
 
-Feature modules live in `src/<module>/` (controller, service, `dto/`, `enums/`, `interfaces/`). `src/config/` validates the environment, `src/datastore/` creates the MySQL and Valkey connections from `@datastore` (modules that need them import `DatastoreModule`), and `src/common/` holds app-wide shared code. See `.claude/CODE_STANDARDS.md`.
+Feature modules live in `src/<module>/` (controller, service, `dto/`, `enums/`, `interfaces/`). `src/config/` validates the environment, `src/datastore/` creates the MySQL and Valkey connections from `@datastore` (modules that need them import `DatastoreModule`), and `src/common/` holds code specific to this app. Code every app needs (BigInt handling, `DomainError`, the exception filter, graceful shutdown, logging and telemetry setup) lives in [`utility/`](../../utility/README.md). See `.claude/CODE_STANDARDS.md`.

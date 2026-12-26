@@ -1,12 +1,12 @@
 import { ClassSerializerInterceptor, Module, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ApiInfoModule } from './api-info/api-info.module';
-import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { AllExceptionsFilter } from '@utility/http';
 import { ConfigModule } from './config/config.module';
 import { GraphqlApiModule } from './graphql/graphql-api.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
-import { TelemetryModule } from './telemetry/telemetry.module';
+import { TelemetryModule } from '@utility/telemetry';
 
 @Module({
   imports: [

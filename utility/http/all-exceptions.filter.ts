@@ -9,9 +9,8 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 import { trace } from '@opentelemetry/api';
 import { STATUS_CODES } from 'node:http';
-import { ERROR_HTTP_STATUS } from '../constants/api.constant';
-import { ErrorResponseDto } from '../dto/error.response.dto';
-import { DomainError } from '../errors/domain.error';
+import { DomainError, ERROR_HTTP_STATUS } from '../errors';
+import { ErrorResponseDto } from './error.response.dto';
 
 const INTERNAL_MESSAGE = 'Internal server error';
 

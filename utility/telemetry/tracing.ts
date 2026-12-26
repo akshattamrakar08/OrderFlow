@@ -1,5 +1,6 @@
-// OpenTelemetry setup. Nothing runs on import; `startTelemetry()` does (called from bootstrap.ts,
-// which main.ts imports first so the instrumentations can patch libraries before they load).
+// OpenTelemetry setup shared by every app. Nothing runs on import; `startTelemetry(options)` does.
+// Each app calls it from a bootstrap file imported FIRST in main.ts, so the instrumentations can
+// patch libraries before they load.
 import { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
@@ -12,17 +13,16 @@ import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
-import { API_VERSION } from '../common/constants/api.constant';
-import { loadAppConfig } from '../config/app-config';
+import type { TelemetryOptions } from './interfaces/telemetry.interface';
 
 let sdk: NodeSDK | undefined;
 
-export function startTelemetry(): void {
-  const { telemetry } = loadAppConfig(process.env);
+/** Starts tracing and metrics. Reads no environment variables; the app passes validated options. */
+export function startTelemetry(telemetry: TelemetryOptions): void {
   sdk = new NodeSDK({
     resource: resourceFromAttributes({
       [ATTR_SERVICE_NAME]: telemetry.serviceName,
-      [ATTR_SERVICE_VERSION]: API_VERSION,
+      [ATTR_SERVICE_VERSION]: telemetry.serviceVersion,
     }),
     // Metrics are pulled by Prometheus from http://<metricsHost>:<metricsPort>/metrics.
     metricReaders: [

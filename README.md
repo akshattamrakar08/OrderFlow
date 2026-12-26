@@ -26,6 +26,7 @@ orderflow/
 │   ├── drizzle/              Drizzle ORM implementation (schema, row types, MySQL connection)
 │   ├── cache/                Cache connection utility (code is engine-agnostic; we run Valkey)
 │   └── index.ts              The single entry point apps use
+├── utility/                  Code every app shares: BigInt, errors, HTTP error filter, shutdown, logging, telemetry (`@utility/<concern>`)
 ├── infrastructure/
 │   └── terraform/            MySQL (RDS), Valkey (ElastiCache), SQS queues + DLQs
 ├── observability/            Prometheus config, Grafana provisioning and the dashboard

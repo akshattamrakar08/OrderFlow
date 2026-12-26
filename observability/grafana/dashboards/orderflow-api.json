@@ -9,9 +9,7 @@
     "to": "now"
   },
   "refresh": "10s",
-  "tags": [
-    "orderflow"
-  ],
+  "tags": ["orderflow"],
   "panels": [
     {
       "id": 1,

@@ -1,6 +1,7 @@
 import { CACHE_DRIVER } from '@datastore';
 import { z } from 'zod';
-import { ENV_VAR, LOG_LEVEL } from '../common/enums/runtime.enum';
+import { LOG_LEVEL } from '@utility/logging';
+import { ENV_VAR } from '../common/enums/runtime.enum';
 import { AppConfig } from './interfaces/app-config.interface';
 
 const DEFAULT_PORT = 3000;

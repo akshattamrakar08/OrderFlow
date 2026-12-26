@@ -15,15 +15,11 @@
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist",
     "paths": {
-      "@datastore": [
-        "./datastore/index"
-      ]
+      "@datastore": ["./datastore/index"],
+      "@utility/*": ["./utility/*/index"]
     },
     "rootDir": ".",
-    "types": [
-      "node",
-      "jest"
-    ],
+    "types": ["node", "jest"],
     "resolveJsonModule": true
   }
 }

@@ -2,7 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, TransformationType } from 'class-transformer';
 import { Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
-import { isBigIntNumber, parseBigIntString } from '../utils/bigint.util';
+import { isBigIntNumber, parseBigIntString } from './bigint.util';
 
 @ValidatorConstraint({ name: 'isBigIntString', async: false })
 class IsBigIntStringConstraint implements ValidatorConstraintInterface {

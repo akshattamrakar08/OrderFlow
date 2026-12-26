@@ -1,7 +1,6 @@
 import { Span, trace } from '@opentelemetry/api';
 import { GraphQLError } from 'graphql';
-import { ERROR_CODE } from '../common/enums/error.enum';
-import { DomainError } from '../common/errors/domain.error';
+import { DomainError, ERROR_CODE } from '@utility/errors';
 import { formatGraphQLError } from './graphql-error.formatter';
 
 const wrap = (original: Error, code: string): { formatted: GraphQLError; error: GraphQLError } => {

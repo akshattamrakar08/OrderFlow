@@ -40,6 +40,23 @@ export default defineConfig(
     },
   },
   { files: ['**/*.spec.ts'], languageOptions: { globals: globals.jest } },
+  {
+    // utility is shared by every app and must not depend on any of them or on the data layer.
+    files: ['utility/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@datastore', '**/apps/**', '**/datastore/**'],
+              message: 'utility must not depend on apps or the datastore.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // CommonJS config files may use require().
   { files: ['*.config.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   // Command-line scripts print to the console on purpose.

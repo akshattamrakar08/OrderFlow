@@ -1,4 +1,4 @@
-import { ERROR_CODE } from '../enums/error.enum';
+import { ERROR_CODE } from './error.enum';
 
 /** A business-rule failure with a stable code. Services throw it; the exception filter maps it to HTTP. */
 export class DomainError extends Error {

@@ -9,7 +9,7 @@ import { GRAPHQL_ROUTE } from './enums/graphql.enum';
 import { formatGraphQLError } from './graphql-error.formatter';
 import { PersistedQueriesMiddleware } from './persisted-queries.middleware';
 import { depthLimitRule } from './rules/depth-limit.rule';
-import { BigIntScalar } from './scalars/bigint.scalar';
+import { BigIntScalar } from '@utility/bigint';
 
 // Apollo ships separate ESM and CJS type declarations; this plugin type comes from the ESM
 // set while @nestjs/apollo expects the CJS one. They are the same at runtime.
