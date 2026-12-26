@@ -1,0 +1,4 @@
+export enum SHUTDOWN_SIGNAL {
+  SIGTERM = 'SIGTERM',
+  SIGINT = 'SIGINT',
+}

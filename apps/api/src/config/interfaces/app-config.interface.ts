@@ -1,5 +1,5 @@
 import type { CACHE_DRIVER } from '@datastore';
-import type { LOG_LEVEL } from '../../common/enums/runtime.enum';
+import type { LOG_LEVEL } from '@utility/logging';
 
 export interface AppConfig {
   port: number;

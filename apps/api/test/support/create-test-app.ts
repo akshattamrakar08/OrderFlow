@@ -1,9 +1,9 @@
 import { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CACHE_DRIVER } from '@datastore';
+import { LOG_LEVEL } from '@utility/logging';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
-import { LOG_LEVEL } from '../../src/common/enums/runtime.enum';
 import { CONFIG_TOKEN } from '../../src/config/enums/config.enum';
 import { AppConfig } from '../../src/config/interfaces/app-config.interface';
 import { DATASTORE_TOKEN } from '../../src/datastore/enums/datastore.enum';

@@ -1,8 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { IsNotEmpty, IsString } from 'class-validator';
-import { BigIntString } from '../../src/common/decorators/bigint-string.decorator';
-import { ERROR_CODE } from '../../src/common/enums/error.enum';
-import { DomainError } from '../../src/common/errors/domain.error';
+import { BigIntString } from '@utility/bigint';
+import { DomainError, ERROR_CODE } from '@utility/errors';
 
 export class EchoRequestDto {
   @IsString()

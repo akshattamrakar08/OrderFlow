@@ -1,8 +1,7 @@
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
 import { trace } from '@opentelemetry/api';
 import { GraphQLFormattedError } from 'graphql';
-import { ERROR_CODE } from '../common/enums/error.enum';
-import { DomainError } from '../common/errors/domain.error';
+import { DomainError, ERROR_CODE } from '@utility/errors';
 
 const INTERNAL_MESSAGE = 'Internal server error';
 

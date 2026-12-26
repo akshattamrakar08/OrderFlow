@@ -1,6 +1,6 @@
 import { CustomScalar, Scalar } from '@nestjs/graphql';
 import { GraphQLError, Kind, ValueNode } from 'graphql';
-import { isBigIntNumber, parseBigIntString } from '../../common/utils/bigint.util';
+import { isBigIntNumber, parseBigIntString } from './bigint.util';
 
 const INVALID_INPUT =
   'BigInt must be a non-negative integer string no larger than 9007199254740991';

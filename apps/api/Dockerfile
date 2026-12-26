@@ -17,6 +17,7 @@ RUN yarn install --immutable
 COPY tsconfig.json nest-cli.json ./
 COPY apps ./apps
 COPY datastore ./datastore
+COPY utility ./utility
 RUN yarn nest build api
 
 # ---- prod-deps: runtime dependencies only ----

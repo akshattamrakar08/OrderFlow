@@ -1,8 +1,7 @@
 import { ArgumentsHost, BadRequestException, NotFoundException } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Span, trace } from '@opentelemetry/api';
-import { ERROR_CODE } from '../enums/error.enum';
-import { DomainError } from '../errors/domain.error';
+import { DomainError, ERROR_CODE } from '../errors';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 function setup(type = 'http') {
