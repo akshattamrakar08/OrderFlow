@@ -15,7 +15,7 @@ describe('findAccessRule', () => {
     ['POST', '/auth/login'],
     ['POST', '/auth/refresh'],
     ['POST', '/auth/logout'],
-    ['POST', '/customers'],
+    ['POST', '/customers/register'],
     ['POST', '/customers/confirm'],
   ])('leaves %s %s open to everyone', (method, path) => {
     expect(modeOf(method, path)).toBe(ACCESS_MODE.PUBLIC);
@@ -32,8 +32,8 @@ describe('findAccessRule', () => {
     }
   });
 
-  it('lets GraphQL through with a session when there is one', () => {
-    expect(modeOf('POST', '/graphql')).toBe(ACCESS_MODE.OPTIONAL);
+  it('no longer lets the old register path through without a session', () => {
+    expect(modeOf('POST', '/customers')).toBe(ACCESS_MODE.AUTHENTICATED);
   });
 
   it('needs a signed-in user of any kind for everything else, including routes nobody has declared', () => {
@@ -43,6 +43,8 @@ describe('findAccessRule', () => {
       ['GET', '/nope'],
       ['GET', '/'],
       ['GET', '/customers'],
+      ['POST', '/customers'],
+      ['GET', '/customers/register'],
       ['GET', '/auth/login'],
       ['GET', '/customers/confirm'],
     ]) {

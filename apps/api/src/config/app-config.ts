@@ -9,7 +9,6 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
 const DEFAULT_SHUTDOWN_DRAIN_DELAY_MS = 0;
 const DEFAULT_DB_POOL_SIZE = 10;
-const DEFAULT_GRAPHQL_MAX_DEPTH = 8;
 const DEFAULT_SERVICE_NAME = 'orderflow-api';
 const DEFAULT_METRICS_HOST = '127.0.0.1';
 const DEFAULT_METRICS_PORT = 9464;
@@ -37,8 +36,6 @@ const envSchema = z.object({
   [ENV_VAR.DB_PASSWORD]: requiredString,
   [ENV_VAR.DB_NAME]: requiredString,
   [ENV_VAR.DB_POOL_SIZE]: positiveInt.default(DEFAULT_DB_POOL_SIZE),
-  [ENV_VAR.GRAPHQL_ALLOW_ARBITRARY_QUERIES]: booleanString,
-  [ENV_VAR.GRAPHQL_MAX_DEPTH]: positiveInt.default(DEFAULT_GRAPHQL_MAX_DEPTH),
   [ENV_VAR.LOG_LEVEL]: z.enum(LOG_LEVEL).default(LOG_LEVEL.INFO),
   [ENV_VAR.OTEL_SERVICE_NAME]: requiredString.default(DEFAULT_SERVICE_NAME),
   [ENV_VAR.OTEL_EXPORTER_OTLP_ENDPOINT]: z.url().optional(),
@@ -90,10 +87,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       password: values[ENV_VAR.DB_PASSWORD],
       database: values[ENV_VAR.DB_NAME],
       poolSize: values[ENV_VAR.DB_POOL_SIZE],
-    },
-    graphql: {
-      allowArbitraryQueries: values[ENV_VAR.GRAPHQL_ALLOW_ARBITRARY_QUERIES],
-      maxDepth: values[ENV_VAR.GRAPHQL_MAX_DEPTH],
     },
     logging: { level: values[ENV_VAR.LOG_LEVEL] },
     telemetry: {

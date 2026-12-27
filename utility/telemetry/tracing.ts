@@ -7,7 +7,6 @@ import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { AWSXRayIdGenerator } from '@opentelemetry/id-generator-aws-xray';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
-import { GraphQLInstrumentation } from '@opentelemetry/instrumentation-graphql';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { IORedisInstrumentation } from '@opentelemetry/instrumentation-ioredis';
 import { MySQL2Instrumentation } from '@opentelemetry/instrumentation-mysql2';
@@ -57,7 +56,6 @@ export function startTelemetry(telemetry: TelemetryOptions): void {
       new HttpInstrumentation(),
       new ExpressInstrumentation(),
       new NestInstrumentation(),
-      new GraphQLInstrumentation({ mergeItems: true }),
       new MySQL2Instrumentation(),
       new IORedisInstrumentation(),
       new PinoInstrumentation(), // adds trace_id and span_id to every log line

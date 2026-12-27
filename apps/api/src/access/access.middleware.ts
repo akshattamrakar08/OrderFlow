@@ -27,9 +27,8 @@ import { findAccessRule } from './find-access-rule';
  * 5. Put the user on `request.user`. Controllers read it (for example `@CurrentCustomer()`);
  *    they never take an id from the URL, so a user can only reach their own data.
  *
- * Routes marked OPTIONAL (GraphQL, for now) try steps 3 to 5 but never refuse: a missing or
- * invalid session just means no `request.user`. Anything thrown here is a `DomainError`, which
- * the global exception filter turns into the standard error body.
+ * Anything thrown here is a `DomainError`, which the global exception filter turns into the
+ * standard error body.
  */
 @Injectable()
 export class AccessMiddleware implements NestMiddleware {
@@ -45,8 +44,8 @@ export class AccessMiddleware implements NestMiddleware {
     if (rule.mode === ACCESS_MODE.PUBLIC) {
       return next();
     }
-    const user = await this.authenticate(request, rule.mode === ACCESS_MODE.OPTIONAL);
-    if (user && rule.personas && !rule.personas.includes(user.persona)) {
+    const user = await this.authenticate(request);
+    if (rule.personas && !rule.personas.includes(user.persona)) {
       throw new DomainError(
         ERROR_CODE.AUTH_ROLE_NOT_ALLOWED,
         `${user.persona} may not use this route`,
@@ -56,23 +55,11 @@ export class AccessMiddleware implements NestMiddleware {
     next();
   }
 
-  private async authenticate(
-    request: AuthenticatedRequest,
-    optional: boolean,
-  ): Promise<SessionUser | undefined> {
-    // Only sign-in problems are forgiven on OPTIONAL routes. A real failure (the database being
-    // down) still surfaces, so it cannot silently turn into "anonymous".
-    try {
-      const accessToken = this.cookies.readAccessToken(request);
-      if (!accessToken) {
-        throw new DomainError(ERROR_CODE.AUTH_TOKEN_MISSING, 'No access token cookie');
-      }
-      return await this.sessions.resolve(await this.verifier.verify(accessToken));
-    } catch (error) {
-      if (optional && error instanceof DomainError) {
-        return undefined;
-      }
-      throw error;
+  private async authenticate(request: AuthenticatedRequest): Promise<SessionUser> {
+    const accessToken = this.cookies.readAccessToken(request);
+    if (!accessToken) {
+      throw new DomainError(ERROR_CODE.AUTH_TOKEN_MISSING, 'No access token cookie');
     }
+    return this.sessions.resolve(await this.verifier.verify(accessToken));
   }
 }

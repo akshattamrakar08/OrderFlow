@@ -97,7 +97,7 @@ describe('Customer lifecycle over HTTP', () => {
       customers.register.mockResolvedValue(PROFILE.id);
       await request(server).get('/health').expect(200);
       await request(server)
-        .post('/customers')
+        .post('/customers/register')
         .send({ email: 'ada@example.com', password: 'correct-horse-9', fullName: 'Ada' })
         .expect(201);
       await request(server)
@@ -182,10 +182,6 @@ describe('Customer lifecycle over HTTP', () => {
       }
       const response = await request(server).get('/CUSTOMERS/Me').expect(401);
       expect(response.body.code).toBe(ERROR_CODE.AUTH_TOKEN_MISSING);
-    });
-
-    it('keeps GraphQL open to anyone while it has only public operations', async () => {
-      await request(server).post('/graphql').send({ query: '{ apiInfo { name } }' }).expect(400);
     });
 
     it('reads the token only from the cookie, never from a header', async () => {
@@ -284,7 +280,7 @@ describe('Customer lifecycle over HTTP', () => {
   describe('registration, update and delete', () => {
     it('validates the registration body', async () => {
       const response = await request(server)
-        .post('/customers')
+        .post('/customers/register')
         .send({
           email: 'not-an-email',
           phoneNumber: '12345',
@@ -302,7 +298,7 @@ describe('Customer lifecycle over HTTP', () => {
     it('registers a customer and answers with only the new id and status true', async () => {
       customers.register.mockResolvedValue(PROFILE.id);
       await request(server)
-        .post('/customers')
+        .post('/customers/register')
         .send({
           email: 'ada@example.com',
           password: 'correct-horse-9',

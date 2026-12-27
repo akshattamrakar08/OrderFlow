@@ -15,11 +15,6 @@ export interface AppConfig {
     database: string;
     poolSize: number;
   };
-  graphql: {
-    /** Local/dev only: accept raw queries and introspection. Production accepts persisted operations only. */
-    allowArbitraryQueries: boolean;
-    maxDepth: number;
-  };
   logging: {
     level: LOG_LEVEL;
   };

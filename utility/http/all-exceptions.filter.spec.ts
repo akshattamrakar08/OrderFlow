@@ -75,7 +75,7 @@ describe('AllExceptionsFilter', () => {
   });
 
   it('leaves non-HTTP transports to format their own errors', () => {
-    const { filter, host } = setup('graphql');
+    const { filter, host } = setup('rpc');
     const failure = new Error('boom');
     expect(() => filter.catch(failure, host)).toThrow(failure);
   });
