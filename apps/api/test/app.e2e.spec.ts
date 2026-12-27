@@ -74,12 +74,12 @@ describe('API (e2e)', () => {
 
     it('answers unknown routes with the standard error shape', async () => {
       await request(server)
-        .get('/nope')
+        .get('/test/nope')
         .expect(404, {
           code: ERROR_CODE.NOT_FOUND,
           status: 404,
           message: MESSAGES[ERROR_CODE.NOT_FOUND],
-          details: [{ message: 'Cannot GET /nope' }],
+          details: [{ message: 'Cannot GET /test/nope' }],
         });
     });
 

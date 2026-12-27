@@ -1,4 +1,5 @@
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
+import { CUSTOMER_STATUS } from '../../enums/database.enum';
 import type { CustomersDao } from '../interfaces/dao.interface';
 import { customers } from '../schema/customers.schema';
 import type { Changes, NewCustomerRow, CustomerRow } from '../types/row.type';
@@ -39,7 +40,7 @@ export class CustomersDrizzleDao extends BaseDao implements CustomersDao {
     return this.run('delete', { id, actorId }, transaction, async () => {
       const [result] = await this.executor(transaction)
         .update(customers)
-        .set(softDeleteValues(actorId))
+        .set({ ...softDeleteValues(actorId), status: CUSTOMER_STATUS.DELETED })
         .where(this.liveById(id));
       return affectedRows(result) > 0;
     });

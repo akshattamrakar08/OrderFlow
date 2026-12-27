@@ -20,15 +20,15 @@ describe('formatGraphQLError', () => {
   it('puts the system error in the extensions: code, status, message and details', () => {
     const details = [{ field: 'email', message: 'already registered' }];
     const { formatted, error } = wrap(
-      new DomainError(ERROR_CODE.CUSTOMER_EMAIL_TAKEN, 'Email taken', details),
+      new DomainError(ERROR_CODE.USER_EMAIL_TAKEN, 'Email taken', details),
       'INTERNAL_SERVER_ERROR',
     );
     const result = formatGraphQLError(formatted.toJSON(), error);
-    expect(result.message).toBe(MESSAGES[ERROR_CODE.CUSTOMER_EMAIL_TAKEN]);
+    expect(result.message).toBe(MESSAGES[ERROR_CODE.USER_EMAIL_TAKEN]);
     expect(result.extensions).toEqual({
-      code: ERROR_CODE.CUSTOMER_EMAIL_TAKEN,
+      code: ERROR_CODE.USER_EMAIL_TAKEN,
       status: 409,
-      message: MESSAGES[ERROR_CODE.CUSTOMER_EMAIL_TAKEN],
+      message: MESSAGES[ERROR_CODE.USER_EMAIL_TAKEN],
       details,
     });
   });

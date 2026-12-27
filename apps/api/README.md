@@ -57,6 +57,23 @@ node --env-file=.env dist/apps/api/src/main.js
 - **Trace id:** every response, success or error, REST or GraphQL, has an `x-trace-id` header. Quote it when reporting a problem: the same id is in the error body and in every log line (`trace_id`).
 - **BIGINT values:** use `@BigIntString()` on DTO fields for ids and amounts. They are numbers inside the app and strings on the wire; invalid, negative, non-canonical or unsafe values are rejected. Responses are serialized through the global `ClassSerializerInterceptor`, so return DTO class instances.
 
+## Users, customers and sign-in
+
+The `users` module owns Cognito (Floci locally): registration, confirmation, sign-in, sessions and deleting an identity, for any kind of user. The customers module asks it to register or delete a user and adds only the customer details. A new kind of user is a new module that does the same. The API sets the session as `HttpOnly`, `Secure`, `SameSite=Strict` cookies and never returns a token. One middleware (`src/access`) checks every request against the table in `access-rules.constant.ts`: public routes need nothing, `/customers/me` needs a customer, and any route not in the table needs a signed-in user of any kind. `/customers/me` is always the signed-in customer, so there is no customer id in any URL.
+
+| Method and path           | Needs a session | What it does                                                                                                                                              |
+| ------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /customers`         | no              | Register with an email or a phone number, a password and a name. Details such as locale, currency, time zone and notification choices are optional.       |
+| `POST /customers/confirm` | no              | Confirm a registration with the code that was sent (not needed locally, see `COGNITO_AUTO_CONFIRM`).                                                      |
+| `POST /auth/login`        | no              | Sign in with an email or phone number and a password. Sets the `orderflow_access` and `orderflow_refresh` cookies.                                        |
+| `POST /auth/refresh`      | refresh cookie  | New access cookie.                                                                                                                                        |
+| `POST /auth/logout`       | no              | Sign out everywhere and clear both cookies.                                                                                                               |
+| `GET /customers/me`       | yes             | The signed-in customer.                                                                                                                                   |
+| `PATCH /customers/me`     | yes             | Change name, date of birth, locale, currency, time zone and the marketing and notification choices. Email, phone number, status and id cannot be changed. |
+| `DELETE /customers/me`    | yes             | Delete the customer (a soft delete) and sign out.                                                                                                         |
+
+To try it over HTTPS: `yarn certs:dev`, then start the API (`TLS_KEY_PATH` and `TLS_CERT_PATH` in `.env`) and call `https://localhost:3000` with `curl -k -c jar.txt -b jar.txt`. The Swagger page at `/docs` lists these endpoints with their cookie.
+
 ## A friendly HTTPS address: `https://orderflow`
 
 The API serves HTTPS on `localhost:3000`. To use `https://orderflow/docs` (port 443, no port number) instead:
@@ -153,7 +170,8 @@ On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional dr
 
 - **Unit tests** sit next to the code (`*.spec.ts`).
 - **e2e tests** (`apps/api/test/app.e2e.spec.ts`, Supertest) boot the real `AppModule`, with the database and cache replaced by fakes (`test/support/create-test-app.ts`), so they need no infrastructure. They cover health and readiness (including shutdown), the error shape, validation, BIGINT serialization, Swagger, and GraphQL in both production (persisted only) and local mode. A test-only controller (`test/support/test.controller.ts`) exercises validation and error paths.
-- Run both with `yarn test`. They are what CI runs. The MySQL integration tests are separate (see `datastore/README.md`).
+- **Customer tests:** `customers.e2e.spec.ts` checks the HTTP behaviour (cookies, who may call what, validation) with the identity provider mocked. `customer-lifecycle.integration.spec.ts` runs the whole lifecycle against the real Floci Cognito and MySQL (`yarn test:integration`).
+- Run the unit and e2e tests with `yarn test`. They are what CI runs. The MySQL integration tests are separate (see `datastore/README.md`).
 
 ## Layout
 

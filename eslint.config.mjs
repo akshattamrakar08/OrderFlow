@@ -41,6 +41,11 @@ export default defineConfig(
   },
   { files: ['**/*.spec.ts'], languageOptions: { globals: globals.jest } },
   {
+    // Integration tests check and clean up database rows directly.
+    files: ['apps/**/*.integration.spec.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
     // utility is shared by every app and must not depend on any of them or on the data layer.
     files: ['utility/**/*.ts'],
     rules: {

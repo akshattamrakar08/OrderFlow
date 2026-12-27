@@ -61,6 +61,7 @@ export enum USER_IDENTITY_STATUS {
   PENDING_CONFIRMATION = 'PENDING_CONFIRMATION',
   ACTIVE = 'ACTIVE',
   DISABLED = 'DISABLED',
+  DELETED = 'DELETED',
 }
 
 /** What kind of user an identity is. Each one has its own profile table: `customers`, `system_users`. */
@@ -77,4 +78,5 @@ export enum ADDRESS_RESOURCE_TYPE {
 export enum CUSTOMER_STATUS {
   ACTIVE = 'ACTIVE',
   SUSPENDED = 'SUSPENDED',
+  DELETED = 'DELETED',
 }

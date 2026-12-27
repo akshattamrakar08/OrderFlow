@@ -223,7 +223,11 @@ describe('DAOs (integration)', () => {
         .select()
         .from(userIdentities)
         .where(inArray(userIdentities.id, [row.id]));
-      expect(kept).toMatchObject({ email: `${SUB}-c@example.com`, deletedBy: ACTOR_ID });
+      expect(kept).toMatchObject({
+        email: `${SUB}-c@example.com`,
+        status: USER_IDENTITY_STATUS.DELETED,
+        deletedBy: ACTOR_ID,
+      });
     });
 
     it('lets a new identity reuse the email of a deleted one', async () => {
@@ -273,6 +277,11 @@ describe('DAOs (integration)', () => {
       expect(updated).toMatchObject({ marketingOptIn: true });
       expect(await dao.customers.delete(customer.id, ACTOR_ID)).toBe(true);
       expect(await dao.customers.getById(customer.id)).toBeUndefined();
+      const [kept] = await connection.db
+        .select()
+        .from(customers)
+        .where(inArray(customers.id, [customer.id]));
+      expect(kept).toMatchObject({ status: CUSTOMER_STATUS.DELETED, deletedBy: ACTOR_ID });
     });
 
     it('finds the link from either side, and not once it is soft deleted', async () => {

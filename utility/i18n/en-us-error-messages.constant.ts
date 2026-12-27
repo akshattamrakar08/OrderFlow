@@ -35,10 +35,12 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
   [ERROR_CODE.AUTH_ROLE_NOT_ALLOWED]: 'Your role does not allow this.',
 
   [ERROR_CODE.CUSTOMER_NOT_FOUND]: 'We could not find this customer.',
-  [ERROR_CODE.CUSTOMER_EMAIL_TAKEN]: 'This email address is already registered.',
-  [ERROR_CODE.CUSTOMER_PHONE_TAKEN]: 'This phone number is already registered.',
   [ERROR_CODE.CUSTOMER_SUSPENDED]: 'This customer account is suspended.',
-  [ERROR_CODE.CUSTOMER_CONTACT_REQUIRED]: 'Enter an email address or a phone number.',
+
+  [ERROR_CODE.USER_NOT_FOUND]: 'We could not find this user.',
+  [ERROR_CODE.USER_CONTACT_REQUIRED]: 'Enter an email address or a phone number.',
+  [ERROR_CODE.USER_EMAIL_TAKEN]: 'This email address is already registered.',
+  [ERROR_CODE.USER_PHONE_TAKEN]: 'This phone number is already registered.',
 
   [ERROR_CODE.ADDRESS_NOT_FOUND]: 'We could not find this address.',
 

@@ -363,7 +363,12 @@ describe('MySQL datastore (integration)', () => {
     it('keeps the data of a deleted identity, and frees its email and phone for a live one', async () => {
       await db
         .update(userIdentities)
-        .set({ phoneNumber: MARKER_PHONE, deletedAt: new Date(), deletedBy: ACTOR_ID })
+        .set({
+          phoneNumber: MARKER_PHONE,
+          status: USER_IDENTITY_STATUS.DELETED,
+          deletedAt: new Date(),
+          deletedBy: ACTOR_ID,
+        })
         .where(eq(userIdentities.cognitoSub, MARKER_COGNITO_SUB));
       await expect(
         insertIdentity({ cognitoSub: secondSub, email: MARKER_EMAIL, phoneNumber: MARKER_PHONE }),
@@ -463,11 +468,11 @@ describe('MySQL datastore (integration)', () => {
       const deletedAt = new Date();
       await db
         .update(customers)
-        .set({ deletedAt, deletedBy: ACTOR_ID })
+        .set({ status: CUSTOMER_STATUS.DELETED, deletedAt, deletedBy: ACTOR_ID })
         .where(eq(customers.id, customerId));
       await db
         .update(userIdentities)
-        .set({ deletedAt, deletedBy: ACTOR_ID })
+        .set({ status: USER_IDENTITY_STATUS.DELETED, deletedAt, deletedBy: ACTOR_ID })
         .where(eq(userIdentities.id, userIdentityId));
       const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
       expect(order).toMatchObject({ userIdentityId, deletedAt: null });
@@ -707,6 +712,32 @@ describe('MySQL datastore (integration)', () => {
         db.insert(customers).values({ createdBy: 1, updatedBy: ACTOR_ID }),
       );
       expect(code).toBe('ER_NO_REFERENCED_ROW');
+    });
+
+    it('keeps the DELETED status and the deletion time together, on identities and customers', async () => {
+      const deletedWithoutTime = await failureCode(
+        db
+          .update(customers)
+          .set({ status: CUSTOMER_STATUS.DELETED })
+          .where(eq(customers.id, customerId)),
+      );
+      const timeWithoutStatus = await failureCode(
+        db
+          .update(userIdentities)
+          .set({ deletedAt: new Date(), deletedBy: ACTOR_ID })
+          .where(eq(userIdentities.id, userIdentityId)),
+      );
+      const identityDeletedWithoutTime = await failureCode(
+        db
+          .update(userIdentities)
+          .set({ status: USER_IDENTITY_STATUS.DELETED })
+          .where(eq(userIdentities.id, userIdentityId)),
+      );
+      expect([deletedWithoutTime, timeWithoutStatus, identityDeletedWithoutTime]).toEqual([
+        'ER_CHECK_CONSTRAINT_VIOLATED',
+        'ER_CHECK_CONSTRAINT_VIOLATED',
+        'ER_CHECK_CONSTRAINT_VIOLATED',
+      ]);
     });
 
     it('rejects a deletion time without who deleted it, and the other way round', async () => {

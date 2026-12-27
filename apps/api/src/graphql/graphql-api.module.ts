@@ -37,6 +37,7 @@ const landingPageDisabled = (): NonNullable<ApolloDriverConfig['plugins']>[numbe
           includeStacktraceInErrorResponses: false,
           validationRules: [depthLimitRule(maxDepth)],
           formatError: formatGraphQLError,
+          context: ({ req, res }: { req: unknown; res: unknown }) => ({ req, res }),
         };
       },
     }),
