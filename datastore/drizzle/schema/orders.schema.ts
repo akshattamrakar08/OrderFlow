@@ -1,30 +1,26 @@
-import { sql } from 'drizzle-orm';
-import { bigint, datetime, foreignKey, index, mysqlEnum, mysqlTable } from 'drizzle-orm/mysql-core';
+import { bigint, foreignKey, index, mysqlEnum, mysqlTable } from 'drizzle-orm/mysql-core';
 import { ORDER_STATUS } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
-import { customers } from './customers.schema';
+import { auditColumns, auditConstraints } from './audit-columns';
+import { userIdentities } from './user-identities.schema';
 
 export const orders = mysqlTable(
   'orders',
   {
     id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
-    customerId: bigint('customer_id', { mode: 'number', unsigned: true }).notNull(),
+    userIdentityId: bigint('user_identity_id', { mode: 'number', unsigned: true }).notNull(),
     status: mysqlEnum('status', enumValues(ORDER_STATUS)).notNull().default(ORDER_STATUS.PENDING),
     totalAmount: bigint('total_amount', { mode: 'number', unsigned: true }).notNull(),
-    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
-    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
+    ...auditColumns(),
   },
   (table) => [
-    index('idx_orders_customer_id').on(table.customerId),
+    ...auditConstraints('orders', table, userIdentities.id),
+    index('idx_orders_user_identity_id').on(table.userIdentityId),
     index('idx_orders_status').on(table.status),
     foreignKey({
-      name: 'fk_orders_customer_id',
-      columns: [table.customerId],
-      foreignColumns: [customers.id],
+      name: 'fk_orders_user_identity_id',
+      columns: [table.userIdentityId],
+      foreignColumns: [userIdentities.id],
     }),
   ],
 );

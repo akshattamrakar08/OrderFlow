@@ -1,3 +1,6 @@
+export * from './addresses.schema';
+export * from './audit-columns';
+export * from './customer-address-associations.schema';
 export * from './customers.schema';
 export * from './inventory.schema';
 export * from './order-items.schema';
@@ -6,3 +9,6 @@ export * from './outbox-events.schema';
 export * from './payments.schema';
 export * from './processed-messages.schema';
 export * from './workflow-instances.schema';
+export * from './system-users.schema';
+export * from './user-identities.schema';
+export * from './user-identity-associations.schema';

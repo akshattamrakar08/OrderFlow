@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import {
   bigint,
   datetime,
@@ -10,6 +9,8 @@ import {
 } from 'drizzle-orm/mysql-core';
 import { OUTBOX_EVENT_TYPE } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
+import { auditColumns, auditConstraints } from './audit-columns';
+import { userIdentities } from './user-identities.schema';
 
 export const outboxEvents = mysqlTable(
   'outbox_events',
@@ -19,12 +20,13 @@ export const outboxEvents = mysqlTable(
     type: mysqlEnum('type', enumValues(OUTBOX_EVENT_TYPE)).notNull(),
     payload: json('payload').$type<Record<string, unknown>>().notNull(),
     traceContext: varchar('trace_context', { length: 255 }),
-    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
     publishedAt: datetime('published_at', { mode: 'date', fsp: 3 }),
+    ...auditColumns(),
+    archivedAt: datetime('archived_at', { mode: 'date', fsp: 3 }),
   },
   (table) => [
+    index('idx_outbox_events_archived_at').on(table.archivedAt),
+    ...auditConstraints('outbox_events', table, userIdentities.id),
     index('idx_outbox_events_unpublished').on(table.publishedAt, table.id),
     index('idx_outbox_events_aggregate_id').on(table.aggregateId),
   ],

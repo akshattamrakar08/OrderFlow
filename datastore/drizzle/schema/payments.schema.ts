@@ -1,7 +1,5 @@
-import { sql } from 'drizzle-orm';
 import {
   bigint,
-  datetime,
   foreignKey,
   mysqlEnum,
   mysqlTable,
@@ -11,6 +9,8 @@ import {
 import { PAYMENT_STATUS } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
 import { orders } from './orders.schema';
+import { auditColumns, auditConstraints } from './audit-columns';
+import { userIdentities } from './user-identities.schema';
 
 export const payments = mysqlTable(
   'payments',
@@ -22,14 +22,10 @@ export const payments = mysqlTable(
       .default(PAYMENT_STATUS.PENDING),
     amount: bigint('amount', { mode: 'number', unsigned: true }).notNull(),
     providerRef: varchar('provider_ref', { length: 255 }),
-    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
-    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
+    ...auditColumns(),
   },
   (table) => [
+    ...auditConstraints('payments', table, userIdentities.id),
     uniqueIndex('uq_payments_order_id').on(table.orderId),
     foreignKey({
       name: 'fk_payments_order_id',

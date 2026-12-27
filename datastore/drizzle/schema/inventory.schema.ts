@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
-import { bigint, datetime, int, mysqlTable, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { bigint, int, mysqlTable, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { auditColumns, auditConstraints } from './audit-columns';
+import { userIdentities } from './user-identities.schema';
 
 export const inventory = mysqlTable(
   'inventory',
@@ -8,9 +9,10 @@ export const inventory = mysqlTable(
     productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
     available: int('available', { unsigned: true }).notNull().default(0),
     reserved: int('reserved', { unsigned: true }).notNull().default(0),
-    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
+    ...auditColumns(),
   },
-  (table) => [uniqueIndex('uq_inventory_product_id').on(table.productId)],
+  (table) => [
+    ...auditConstraints('inventory', table, userIdentities.id),
+    uniqueIndex('uq_inventory_product_id').on(table.productId),
+  ],
 );
