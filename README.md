@@ -6,15 +6,15 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 
 ## Status
 
-| Piece | State |
-| --- | --- |
-| `apps/api` with `/health` and `/health/ready` (checks MySQL and Valkey) | Working |
-| MySQL schema (13 tables: identities, system users, customers, addresses, Liquibase) and Drizzle schema | Working |
-| Terraform for MySQL, Valkey, SQS + DLQs on Floci | Working |
-| DAOs for identities, customers, addresses and system users | Working |
-| Order endpoints, outbox publisher, workers, workflow, order DAOs | Not built yet |
-| OpenTelemetry, Prometheus, Grafana, CI, tests | Working |
-| Customer lifecycle (Cognito identity, register, update, delete) | In progress: schema done |
+| Piece                                                                                                                | State         |
+| -------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `apps/api` with `/health` and `/health/ready` (checks MySQL and Valkey)                                              | Working       |
+| MySQL schema (13 tables: identities, system users, customers, addresses, Liquibase) and Drizzle schema               | Working       |
+| Terraform for MySQL, Valkey, SQS + DLQs on Floci                                                                     | Working       |
+| DAOs for identities, customers, addresses and system users                                                           | Working       |
+| Order endpoints, outbox publisher, workers, workflow, order DAOs                                                     | Not built yet |
+| OpenTelemetry, Prometheus, Grafana, CI, tests                                                                        | Working       |
+| Customer lifecycle: register, confirm, login, refresh, logout, get, update, delete (Cognito, cookie sessions, HTTPS) | Working       |
 
 ## Project structure
 
@@ -43,13 +43,13 @@ Planned, not created yet (see the standards): `apps/outbox-publisher`, `apps/inv
 
 ### What each part is for
 
-| Part | Role |
-| --- | --- |
-| `apps/api` | Receives requests. Will save an order and its outbox event in one transaction and return immediately. |
-| `datastore/schema` | Liquibase changesets (`0001.changelog.sql`, ...). The only way the database schema changes. |
-| `datastore/drizzle` | Query layer. Hides the ORM so it can be replaced without touching apps. |
-| `infrastructure/terraform` | Creates every AWS-dependent resource. Moving from Floci to real AWS means changing Terraform variables only. |
-| Floci | One container that emulates AWS. It starts the real MySQL and Valkey containers itself when Terraform asks for them. |
+| Part                       | Role                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                 | Receives requests. Will save an order and its outbox event in one transaction and return immediately.                |
+| `datastore/schema`         | Liquibase changesets (`0001.changelog.sql`, ...). The only way the database schema changes.                          |
+| `datastore/drizzle`        | Query layer. Hides the ORM so it can be replaced without touching apps.                                              |
+| `infrastructure/terraform` | Creates every AWS-dependent resource. Moving from Floci to real AWS means changing Terraform variables only.         |
+| Floci                      | One container that emulates AWS. It starts the real MySQL and Valkey containers itself when Terraform asks for them. |
 
 ## Prerequisites
 
@@ -95,7 +95,7 @@ Run these from the repository root, in order.
 
    ```bash
    yarn start:api:dev
-   curl http://localhost:3000/health/ready
+   curl http://localhost:3000/health/ready   # with HTTPS on (the .env.example default): curl -k https://localhost:3000/health/ready
    ```
 
    Or run it in a container instead:
@@ -106,20 +106,20 @@ Run these from the repository root, in order.
 
 ### Where things listen locally
 
-| Service | Address |
-| --- | --- |
-| API | `localhost:3000` |
+| Service                      | Address          |
+| ---------------------------- | ---------------- |
+| API                          | `localhost:3000` |
 | Floci (AWS APIs, SQS queues) | `localhost:4566` |
 | MySQL (database `orderflow`) | `localhost:7001` |
-| Valkey (cache) | `localhost:6379` |
+| Valkey (cache)               | `localhost:6379` |
 
 ## Observability
 
-| Signal | Path | Where you see it |
-| --- | --- | --- |
-| Metrics | API `/metrics` ← Prometheus | Grafana (Prometheus datasource) |
-| Traces | API → ADOT collector → **X-Ray** | Grafana (X-Ray datasource) |
-| Logs | API (Pino) → ADOT collector → **CloudWatch Logs** | Grafana (CloudWatch datasource) |
+| Signal  | Path                                              | Where you see it                |
+| ------- | ------------------------------------------------- | ------------------------------- |
+| Metrics | API `/metrics` ← Prometheus                       | Grafana (Prometheus datasource) |
+| Traces  | API → ADOT collector → **X-Ray**                  | Grafana (X-Ray datasource)      |
+| Logs    | API (Pino) → ADOT collector → **CloudWatch Logs** | Grafana (CloudWatch datasource) |
 
 X-Ray and CloudWatch Logs are AWS services that Floci provides locally, so **traces are stored inside Floci** (in memory: up to 10,000 traces, gone when Floci restarts). Moving to real AWS changes the collector's endpoint and credentials, not the apps.
 
@@ -127,15 +127,16 @@ X-Ray and CloudWatch Logs are AWS services that Floci provides locally, so **tra
 docker compose up -d --build api adot prometheus grafana
 ```
 
-| Tool | Address | Notes |
-| --- | --- | --- |
-| Grafana | `http://localhost:3001` | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`. The **OrderFlow API** dashboard has request rate, latency and 5xx ratio (Prometheus), application logs (CloudWatch), the service map (X-Ray) and a trace viewer. |
-| Prometheus | `http://localhost:9090` | Scrapes the API every 10 seconds. |
-| ADOT collector | `localhost:4318` (OTLP/HTTP) | Receives traces and logs from the API. |
+| Tool           | Address                      | Notes                                                                                                                                                                                                                         |
+| -------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Grafana        | `http://localhost:3001`      | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`. The **OrderFlow API** dashboard has request rate, latency and 5xx ratio (Prometheus), application logs (CloudWatch), the service map (X-Ray) and a trace viewer. |
+| Prometheus     | `http://localhost:9090`      | Scrapes the API every 10 seconds.                                                                                                                                                                                             |
+| ADOT collector | `localhost:4318` (OTLP/HTTP) | Receives traces and logs from the API.                                                                                                                                                                                        |
 
 **Finding a request.** Every error response carries a `traceId`, and every log line has `traceId` and `spanId`. Paste the `traceId` into the **Trace id** box at the top of the dashboard to see that request's spans. The same id finds its log lines in the CloudWatch logs panel.
 
 **Limitations with Floci** (real AWS does not have them):
+
 - The X-Ray datasource's **Save & test** button reports an error, because Floci does not implement `GetGroups`. Queries work.
 - The X-Ray **trace list** query crashes the Grafana plugin, because Floci's trace summaries are sparser than AWS's. Use the **service map**, or open a trace by id.
 - Floci keeps traces and logs in memory only. After a Floci restart, run `terraform apply` again (it recreates the log group).
@@ -158,21 +159,21 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 
 ## Useful commands
 
-| Command | What it does |
-| --- | --- |
-| `yarn start:api:dev` | Run the API in watch mode (loads `.env`) |
-| `yarn start:api` | Run the API once (loads `.env`) |
-| `docker compose run --rm liquibase` | Apply the database migrations (manual, local only) |
-| `docker compose up -d --build api` | Build and run the API container |
-| `docker compose up -d adot prometheus grafana` | The observability stack (see Observability) |
-| `yarn build` | Build the API into `dist/` |
-| `yarn typecheck:datastore` | Typecheck the data layer |
-| `yarn db:studio` | Browse the database as the read-only user |
-| `yarn lint` / `yarn lint:fix` | Run ESLint (and auto-fix) |
-| `yarn format` / `yarn format:check` | Run Prettier (write / check only) |
-| `yarn test` | Unit and Supertest e2e tests. No infrastructure needed; this is what CI runs |
-| `yarn test:integration` | Tests against the real local MySQL (needs Floci, Terraform, users and migrations done; loads `.env`) |
-| `yarn typecheck` | Typecheck the whole project (apps, datastore, specs) |
+| Command                                        | What it does                                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `yarn start:api:dev`                           | Run the API in watch mode (loads `.env`)                                                             |
+| `yarn start:api`                               | Run the API once (loads `.env`)                                                                      |
+| `docker compose run --rm liquibase`            | Apply the database migrations (manual, local only)                                                   |
+| `docker compose up -d --build api`             | Build and run the API container                                                                      |
+| `docker compose up -d adot prometheus grafana` | The observability stack (see Observability)                                                          |
+| `yarn build`                                   | Build the API into `dist/`                                                                           |
+| `yarn typecheck:datastore`                     | Typecheck the data layer                                                                             |
+| `yarn db:studio`                               | Browse the database as the read-only user                                                            |
+| `yarn lint` / `yarn lint:fix`                  | Run ESLint (and auto-fix)                                                                            |
+| `yarn format` / `yarn format:check`            | Run Prettier (write / check only)                                                                    |
+| `yarn test`                                    | Unit and Supertest e2e tests. No infrastructure needed; this is what CI runs                         |
+| `yarn test:integration`                        | Tests against the real local MySQL (needs Floci, Terraform, users and migrations done; loads `.env`) |
+| `yarn typecheck`                               | Typecheck the whole project (apps, datastore, specs)                                                 |
 
 ## Commit checks
 

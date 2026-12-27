@@ -3,7 +3,7 @@
 --changeset orderflow:0003-create-customers
 CREATE TABLE customers (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  status           ENUM('ACTIVE', 'SUSPENDED') NOT NULL DEFAULT 'ACTIVE',
+  status           ENUM('ACTIVE', 'SUSPENDED', 'DELETED') NOT NULL DEFAULT 'ACTIVE',
   marketing_opt_in TINYINT(1) NOT NULL DEFAULT 0,
   notify_by_email  TINYINT(1) NOT NULL DEFAULT 1,
   notify_by_sms    TINYINT(1) NOT NULL DEFAULT 0,
@@ -15,6 +15,7 @@ CREATE TABLE customers (
   deleted_by   BIGINT UNSIGNED NULL,
   PRIMARY KEY (id),
   KEY idx_customers_status (status),
+  CONSTRAINT chk_customers_status_deleted CHECK ((status = 'DELETED') = (deleted_at IS NOT NULL)),
   CONSTRAINT chk_customers_deleted CHECK ((deleted_at IS NULL) = (deleted_by IS NULL)),
   CONSTRAINT fk_customers_created_by FOREIGN KEY (created_by) REFERENCES user_identities (id),
   CONSTRAINT fk_customers_updated_by FOREIGN KEY (updated_by) REFERENCES user_identities (id),

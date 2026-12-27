@@ -39,6 +39,10 @@ export const userIdentities = mysqlTable(
     uniqueIndex('uq_user_identities_phone_number').on(table.phoneNumber, table.isLive),
     index('idx_user_identities_status').on(table.status),
     check(
+      'chk_user_identities_status_deleted',
+      sql`(${table.status} = 'DELETED') = (${table.deletedAt} IS NOT NULL)`,
+    ),
+    check(
       'chk_user_identities_contact',
       sql`${table.cognitoSub} IS NULL OR ${table.email} IS NOT NULL OR ${table.phoneNumber} IS NOT NULL`,
     ),

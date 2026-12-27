@@ -1,4 +1,5 @@
-import { bigint, boolean, index, mysqlEnum, mysqlTable } from 'drizzle-orm/mysql-core';
+import { sql } from 'drizzle-orm';
+import { bigint, boolean, check, index, mysqlEnum, mysqlTable } from 'drizzle-orm/mysql-core';
 import { CUSTOMER_STATUS } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
 import { auditColumns, auditConstraints } from './audit-columns';
@@ -19,5 +20,9 @@ export const customers = mysqlTable(
   (table) => [
     ...auditConstraints('customers', table, userIdentities.id),
     index('idx_customers_status').on(table.status),
+    check(
+      'chk_customers_status_deleted',
+      sql`(${table.status} = 'DELETED') = (${table.deletedAt} IS NOT NULL)`,
+    ),
   ],
 );

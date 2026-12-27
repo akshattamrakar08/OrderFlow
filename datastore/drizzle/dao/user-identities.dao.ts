@@ -1,4 +1,5 @@
 import { and, eq, isNull, type SQL } from 'drizzle-orm';
+import { USER_IDENTITY_STATUS } from '../../enums/database.enum';
 import type { UserIdentitiesDao } from '../interfaces/dao.interface';
 import { userIdentities } from '../schema/user-identities.schema';
 import type { Changes, NewUserIdentityRow, UserIdentityRow } from '../types/row.type';
@@ -39,7 +40,7 @@ export class UserIdentitiesDrizzleDao extends BaseDao implements UserIdentitiesD
     return this.run('delete', { id, actorId }, transaction, async () => {
       const [result] = await this.executor(transaction)
         .update(userIdentities)
-        .set(softDeleteValues(actorId))
+        .set({ ...softDeleteValues(actorId), status: USER_IDENTITY_STATUS.DELETED })
         .where(this.liveById(id));
       return affectedRows(result) > 0;
     });
