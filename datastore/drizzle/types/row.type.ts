@@ -1,3 +1,4 @@
+import type { customers } from '../schema/customers.schema';
 import type { inventory } from '../schema/inventory.schema';
 import type { orderItems } from '../schema/order-items.schema';
 import type { orders } from '../schema/orders.schema';
@@ -29,3 +30,6 @@ export type NewProcessedMessageRow = typeof processedMessages.$inferInsert;
 
 export type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
 export type NewWorkflowInstanceRow = typeof workflowInstances.$inferInsert;
+
+export type CustomerRow = typeof customers.$inferSelect;
+export type NewCustomerRow = typeof customers.$inferInsert;

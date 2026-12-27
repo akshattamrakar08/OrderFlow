@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { bigint, datetime, index, mysqlEnum, mysqlTable } from 'drizzle-orm/mysql-core';
+import { bigint, datetime, foreignKey, index, mysqlEnum, mysqlTable } from 'drizzle-orm/mysql-core';
 import { ORDER_STATUS } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
+import { customers } from './customers.schema';
 
 export const orders = mysqlTable(
   'orders',
@@ -20,5 +21,10 @@ export const orders = mysqlTable(
   (table) => [
     index('idx_orders_customer_id').on(table.customerId),
     index('idx_orders_status').on(table.status),
+    foreignKey({
+      name: 'fk_orders_customer_id',
+      columns: [table.customerId],
+      foreignColumns: [customers.id],
+    }),
   ],
 );
