@@ -1,0 +1,15 @@
+<div class="stack" aria-live="polite">
+  @for (message of toast.messages(); track message.id) {
+    <button
+      type="button"
+      class="toast tap"
+      [attr.data-kind]="message.kind"
+      animate.enter="enter-pop"
+      animate.leave="leave-fade"
+      (click)="toast.dismiss(message.id)"
+    >
+      <app-icon [name]="iconFor[message.kind]" [size]="20" />
+      <span>{{ message.text }}</span>
+    </button>
+  }
+</div>

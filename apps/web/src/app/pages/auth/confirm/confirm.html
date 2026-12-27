@@ -1,0 +1,25 @@
+<h1 class="title">Confirm your account</h1>
+<p class="muted lead">Enter the code we sent you.</p>
+
+<form class="form" [formGroup]="form" (ngSubmit)="submit()">
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+  <div class="field">
+    <label for="identifier">Email or phone number</label>
+    <input class="input" id="identifier" formControlName="identifier" autocapitalize="none" />
+  </div>
+  <div class="field">
+    <label for="code">Confirmation code</label>
+    <input
+      class="input code"
+      id="code"
+      formControlName="code"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+    />
+  </div>
+  <button appButton type="submit" [loading]="loading()">Confirm</button>
+</form>
+
+<p class="foot muted"><a routerLink="/login">Back to sign in</a></p>

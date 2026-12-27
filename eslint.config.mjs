@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist', 'node_modules', '.yarn', 'coverage', 'infrastructure'] },
+  { ignores: ['apps/web', 'dist', 'node_modules', '.yarn', 'coverage', 'infrastructure'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

@@ -1,0 +1,21 @@
+<dialog #dialog (cancel)="onCancel($event)" (click)="onBackdrop($event)">
+  <div class="panel">
+    <div
+      class="grab"
+      (pointerdown)="dragDown($event)"
+      (pointermove)="dragMove($event)"
+      (pointerup)="dragUp($event)"
+      (pointercancel)="dragUp($event)"
+    >
+      <span class="handle"></span>
+      <div class="head">
+        <h2>{{ heading() }}</h2>
+        <button appButton variant="icon" aria-label="Close" (click)="open.set(false)">
+          <app-icon name="x" />
+        </button>
+      </div>
+    </div>
+    <div class="body"><ng-content /></div>
+    <div class="foot"><ng-content select="[sheetFooter]" /></div>
+  </div>
+</dialog>

@@ -1,0 +1,29 @@
+<h1 class="title">Welcome back</h1>
+<p class="muted lead">Sign in to continue.</p>
+
+<form class="form" [formGroup]="form" (ngSubmit)="submit()">
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+  <div class="field">
+    <label for="identifier">Email or phone number</label>
+    <input
+      class="input"
+      id="identifier"
+      formControlName="identifier"
+      autocomplete="username"
+      autocapitalize="none"
+      inputmode="email"
+    />
+  </div>
+  <div class="field">
+    <label for="password">Password</label>
+    <app-password-field inputId="password" formControlName="password" />
+  </div>
+  <button appButton type="submit" [loading]="loading()">Sign in</button>
+</form>
+
+<p class="foot muted">
+  New here? <a routerLink="/register">Create an account</a><br />
+  Have a code? <a routerLink="/confirm">Confirm your account</a>
+</p>

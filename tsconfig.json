@@ -21,5 +21,6 @@
     "rootDir": ".",
     "types": ["node", "jest"],
     "resolveJsonModule": true
-  }
+  },
+  "exclude": ["node_modules", "dist", "apps/web"]
 }

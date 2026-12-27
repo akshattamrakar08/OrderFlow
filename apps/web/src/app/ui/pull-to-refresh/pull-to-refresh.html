@@ -1,0 +1,8 @@
+<div class="indicator" [class.ready]="ready()" [class.busy]="busy()">
+  @if (busy()) {
+    <app-spinner variant="ring" [size]="22" />
+  } @else {
+    <app-icon name="refresh-cw" [size]="22" />
+  }
+</div>
+<div class="content"><ng-content /></div>
