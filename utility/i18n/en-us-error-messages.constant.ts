@@ -43,6 +43,7 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
   [ERROR_CODE.USER_PHONE_TAKEN]: 'This phone number is already registered.',
 
   [ERROR_CODE.ADDRESS_NOT_FOUND]: 'We could not find this address.',
+  [ERROR_CODE.ADDRESS_LIMIT_REACHED]: 'You have reached the limit of saved addresses.',
 
   [ERROR_CODE.ORDER_NOT_FOUND]: 'We could not find this order.',
   [ERROR_CODE.ORDER_IDEMPOTENCY_KEY_REUSED]:

@@ -106,6 +106,7 @@ export interface AddressAssociationsDao {
     actorId: number,
     transaction?: Transaction,
   ): Promise<AddressAssociationRow | undefined>;
+  getByAddressId(addressId: number, transaction?: Transaction): Promise<AddressAssociationRow[]>;
   updateDefaultOff(
     resourceType: ADDRESS_RESOURCE_TYPE,
     resourceId: number,

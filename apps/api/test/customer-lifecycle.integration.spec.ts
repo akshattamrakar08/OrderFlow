@@ -241,7 +241,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
 
   it('updates the customer, recording the customer as the one who changed it', async () => {
     await request(server)
-      .patch('/customers/me')
+      .post('/customers/me/update')
       .set('Cookie', cookieHeader(session))
       .send({
         fullName: 'Ada King',
@@ -272,7 +272,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
 
   it('will not let a customer change their email, status or id', async () => {
     const response = await request(server)
-      .patch('/customers/me')
+      .post('/customers/me/update')
       .set('Cookie', cookieHeader(session))
       .send({ email: 'other@example.com', status: 'DISABLED' })
       .expect(400);
@@ -321,7 +321,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
       .expect(200);
     session = cookiesOf(login);
     const response = await request(server)
-      .delete('/customers/me')
+      .post('/customers/me/delete')
       .set('Cookie', cookieHeader(session))
       .expect(200, { status: true });
     expect(rawCookies(response)).toHaveLength(2);
@@ -390,7 +390,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
       .expect(200);
     expect(me.body).toMatchObject({ phoneNumber, email: null });
     await request(server)
-      .delete('/customers/me')
+      .post('/customers/me/delete')
       .set('Cookie', cookieHeader(cookiesOf(login)))
       .expect(200, { status: true });
   });
