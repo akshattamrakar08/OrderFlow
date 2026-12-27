@@ -1,24 +1,29 @@
 --liquibase formatted sql
 
---changeset orderflow:0005-create-outbox-events
-CREATE TABLE outbox_events (
-  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  aggregate_id  BIGINT UNSIGNED NOT NULL COMMENT 'e.g. orders.id',
-  type          ENUM(
-                  'ORDER_CREATED',
-                  'INVENTORY_RESERVED',
-                  'INVENTORY_RESERVATION_FAILED',
-                  'PAYMENT_SUCCEEDED',
-                  'PAYMENT_FAILED',
-                  'ORDER_CONFIRMED',
-                  'ORDER_CANCELLED'
-                ) NOT NULL,
-  payload       JSON NOT NULL,
-  trace_context VARCHAR(255) NULL COMMENT 'W3C traceparent, so the publisher continues the trace',
-  created_at    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  published_at  DATETIME(3) NULL,
+--changeset orderflow:0005-create-customer-address-associations
+CREATE TABLE customer_address_associations (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  customer_id  BIGINT UNSIGNED NOT NULL,
+  address_id   BIGINT UNSIGNED NOT NULL,
+  address_type ENUM('SHIPPING', 'BILLING') NOT NULL,
+  is_default   TINYINT(1) NOT NULL DEFAULT 0,
+  created_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  created_by   BIGINT UNSIGNED NOT NULL,
+  updated_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  updated_by   BIGINT UNSIGNED NOT NULL,
+  deleted_at   DATETIME(3) NULL COMMENT 'soft delete: rows are never removed',
+  deleted_by   BIGINT UNSIGNED NULL,
+  is_live      TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL COMMENT '1 while the row is live, NULL once deleted; unique keys that include it apply to live rows only',
+  default_key  TINYINT(1) GENERATED ALWAYS AS (IF(is_default = 1 AND deleted_at IS NULL, 1, NULL)) VIRTUAL COMMENT '1 for the live default address of its type, so a customer has at most one',
   PRIMARY KEY (id),
-  KEY idx_outbox_events_unpublished (published_at, id),
-  KEY idx_outbox_events_aggregate_id (aggregate_id)
-) ENGINE=InnoDB AUTO_INCREMENT=50000000000000 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
---rollback DROP TABLE outbox_events;
+  UNIQUE KEY uq_customer_address_associations_link (customer_id, address_id, address_type, is_live),
+  UNIQUE KEY uq_customer_address_associations_default (customer_id, address_type, default_key),
+  KEY idx_customer_address_associations_address_id (address_id),
+  CONSTRAINT fk_customer_address_associations_customer_id FOREIGN KEY (customer_id) REFERENCES customers (id),
+  CONSTRAINT fk_customer_address_associations_address_id FOREIGN KEY (address_id) REFERENCES addresses (id),
+  CONSTRAINT chk_customer_address_associations_deleted CHECK ((deleted_at IS NULL) = (deleted_by IS NULL)),
+  CONSTRAINT fk_customer_address_associations_created_by FOREIGN KEY (created_by) REFERENCES user_identities (id),
+  CONSTRAINT fk_customer_address_associations_updated_by FOREIGN KEY (updated_by) REFERENCES user_identities (id),
+  CONSTRAINT fk_customer_address_associations_deleted_by FOREIGN KEY (deleted_by) REFERENCES user_identities (id)
+) ENGINE=InnoDB AUTO_INCREMENT=130000000000000 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+--rollback DROP TABLE customer_address_associations;

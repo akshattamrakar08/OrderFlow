@@ -25,11 +25,11 @@ datastore/
 
 Three users, each with only what it needs, on the `orderflow` database:
 
-| User | Env variables | Privileges | Used by |
-| --- | --- | --- | --- |
-| `dev.orderflow.rd.user1` | `DB_READONLY_USER`, `DB_READONLY_PASSWORD` | `SELECT` | You: inspecting data, `yarn db:studio` |
-| `dev.orderflow.crd.user2` | `DB_USER`, `DB_PASSWORD` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | The apps |
-| `dev.orderflow.alt.user3` | `LIQUIBASE_COMMAND_USERNAME`, `LIQUIBASE_COMMAND_PASSWORD` | CRUD plus `CREATE`, `ALTER`, `DROP`, `INDEX`, `REFERENCES` | Liquibase only |
+| User                      | Env variables                                              | Privileges                                                 | Used by                                |
+| ------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------- |
+| `dev.orderflow.rd.user1`  | `DB_READONLY_USER`, `DB_READONLY_PASSWORD`                 | `SELECT`                                                   | You: inspecting data, `yarn db:studio` |
+| `dev.orderflow.crd.user2` | `DB_USER`, `DB_PASSWORD`                                   | `SELECT`, `INSERT`, `UPDATE`, `DELETE`                     | The apps                               |
+| `dev.orderflow.alt.user3` | `LIQUIBASE_COMMAND_USERNAME`, `LIQUIBASE_COMMAND_PASSWORD` | CRUD plus `CREATE`, `ALTER`, `DROP`, `INDEX`, `REFERENCES` | Liquibase only                         |
 
 Create them **once, by hand**, after MySQL is up, connected as the RDS admin user (`DB_ADMIN_USER` / `DB_ADMIN_PASSWORD` in `.env`):
 

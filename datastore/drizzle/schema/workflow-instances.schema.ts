@@ -1,7 +1,5 @@
-import { sql } from 'drizzle-orm';
 import {
   bigint,
-  datetime,
   foreignKey,
   index,
   mysqlEnum,
@@ -11,6 +9,8 @@ import {
 import { WORKFLOW_STATE, WORKFLOW_STEP_STATUS } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
 import { orders } from './orders.schema';
+import { auditColumns, auditConstraints } from './audit-columns';
+import { userIdentities } from './user-identities.schema';
 
 export const workflowInstances = mysqlTable(
   'workflow_instances',
@@ -24,14 +24,10 @@ export const workflowInstances = mysqlTable(
     paymentStatus: mysqlEnum('payment_status', enumValues(WORKFLOW_STEP_STATUS))
       .notNull()
       .default(WORKFLOW_STEP_STATUS.PENDING),
-    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
-    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP(3)`),
+    ...auditColumns(),
   },
   (table) => [
+    ...auditConstraints('workflow_instances', table, userIdentities.id),
     uniqueIndex('uq_workflow_instances_order_id').on(table.orderId),
     index('idx_workflow_instances_state_updated_at').on(table.state, table.updatedAt),
     foreignKey({
