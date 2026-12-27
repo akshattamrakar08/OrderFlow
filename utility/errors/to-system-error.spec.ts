@@ -7,9 +7,9 @@ describe('toSystemError', () => {
   it('keeps the code, message and details of a DomainError and gives it its HTTP status', () => {
     const details = [{ field: 'email', message: 'already registered' }];
     expect(
-      toSystemError(new DomainError(ERROR_CODE.CUSTOMER_EMAIL_TAKEN, 'Email taken', details)),
+      toSystemError(new DomainError(ERROR_CODE.USER_EMAIL_TAKEN, 'Email taken', details)),
     ).toEqual({
-      code: ERROR_CODE.CUSTOMER_EMAIL_TAKEN,
+      code: ERROR_CODE.USER_EMAIL_TAKEN,
       status: 409,
       message: 'Email taken',
       details,

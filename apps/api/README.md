@@ -57,6 +57,18 @@ node --env-file=.env dist/apps/api/src/main.js
 - **Trace id:** every response, success or error, REST or GraphQL, has an `x-trace-id` header. Quote it when reporting a problem: the same id is in the error body and in every log line (`trace_id`).
 - **BIGINT values:** use `@BigIntString()` on DTO fields for ids and amounts. They are numbers inside the app and strings on the wire; invalid, negative, non-canonical or unsafe values are rejected. Responses are serialized through the global `ClassSerializerInterceptor`, so return DTO class instances.
 
+## Users, sign-in and access
+
+The `users` module owns Cognito (Floci locally): registration, confirmation, sign-in, the session cookies and deleting an identity, for any kind of user. A kind of user (the customer, later others) asks it to register or delete a user and adds only its own profile. The API sets the session as `HttpOnly`, `Secure`, `SameSite=Strict` cookies and never returns a token.
+
+One middleware (`src/access`) checks every request against the table in `access-rules.constant.ts`: public routes need nothing, some routes are limited to one kind of user, and any route not in the table needs a signed-in user of any kind. No module has a guard.
+
+| Method and path      | Needs a session | What it does                                                                                                       |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /auth/login`   | no              | Sign in with an email or phone number and a password. Sets the `orderflow_access` and `orderflow_refresh` cookies. |
+| `POST /auth/refresh` | refresh cookie  | New access cookie.                                                                                                 |
+| `POST /auth/logout`  | no              | Sign out everywhere and clear both cookies.                                                                        |
+
 ## A friendly HTTPS address: `https://orderflow`
 
 The API serves HTTPS on `localhost:3000`. To use `https://orderflow/docs` (port 443, no port number) instead:

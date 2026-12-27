@@ -1,0 +1,14 @@
+export enum ACCESS_MODE {
+  PUBLIC = 'PUBLIC',
+  OPTIONAL = 'OPTIONAL',
+  AUTHENTICATED = 'AUTHENTICATED',
+}
+
+export enum ROUTE_MATCH {
+  EXACT = 'EXACT',
+  PREFIX = 'PREFIX',
+}
+
+export enum ACCESS_TOKEN {
+  RULES = 'ACCESS_RULES',
+}
