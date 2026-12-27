@@ -2,9 +2,9 @@
 
 NestJS REST API. It connects to MySQL and Valkey (the cache) at startup and exposes two health endpoints:
 
-| Endpoint | Meaning |
-| --- | --- |
-| `GET /health` | Liveness: the process is up. Returns `{"status":"OK"}`. |
+| Endpoint            | Meaning                                                                                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`       | Liveness: the process is up. Returns `{"status":"OK"}`.                                                                                                                                                                                                                     |
 | `GET /health/ready` | Readiness: MySQL and Valkey answer. Returns `{"status":"OK","database":"UP","cache":"UP"}`, or HTTP 503 with the failing dependency marked `DOWN`. Once shutdown starts it returns 503 `{"status":"SHUTTING_DOWN","database":"UNKNOWN","cache":"UNKNOWN"}` without probing. |
 
 ## Prerequisites
@@ -52,7 +52,9 @@ node --env-file=.env dist/apps/api/src/main.js
 
 - **Docs:** Swagger UI at `http://localhost:3000/docs`, OpenAPI JSON at `/docs-json`. Every endpoint and DTO is documented with Swagger decorators.
 - **Validation:** a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) validates every request DTO. Unknown properties are rejected.
-- **Errors:** one shape for every failure, `{ "statusCode", "error", "message" }`, where `message` is a string or a list of validation messages. Services throw `DomainError` with an `ERROR_CODE` (mapped to an HTTP status in one table). Unexpected errors return a generic 500 and are logged, never leaked.
+- **Errors:** one shape for every failure, on REST and on GraphQL: `{ code, status, message, details?, traceId? }`. REST sends it as the response body; GraphQL sends it as `errors[n].extensions`. `code` is a stable four-digit error number (for example `1003` for not found) that clients use to choose their text; `message` is the translated text for that code; `details` lists one `{ field?, message }` per problem, such as each invalid field (code `1009`). Services throw `DomainError` with an `ERROR_CODE`, mapped to an HTTP status and a log level in two tables. Unexpected errors return a generic `1001` and are logged, never leaked.
+- **Language:** messages are in English (US), the only supported language. The `x-lang` and `Accept-Language` headers are read; anything else answers in `en-US`.
+- **Trace id:** every response, success or error, REST or GraphQL, has an `x-trace-id` header. Quote it when reporting a problem: the same id is in the error body and in every log line (`trace_id`).
 - **BIGINT values:** use `@BigIntString()` on DTO fields for ids and amounts. They are numbers inside the app and strings on the wire; invalid, negative, non-canonical or unsafe values are rejected. Responses are serialized through the global `ClassSerializerInterceptor`, so return DTO class instances.
 
 ## GraphQL
@@ -62,7 +64,10 @@ Served at `POST /graphql`. REST and GraphQL are chosen per operation, never both
 **Persisted operations.** In production the server accepts only operations listed in `src/graphql/persisted-queries.manifest.json`. A client sends the hash instead of the query text:
 
 ```json
-{ "operationName": "ApiInfo", "extensions": { "persistedQuery": { "version": 1, "sha256Hash": "<hash>" } } }
+{
+  "operationName": "ApiInfo",
+  "extensions": { "persistedQuery": { "version": 1, "sha256Hash": "<hash>" } }
+}
 ```
 
 Unknown hashes and raw queries get HTTP 400, and any query text sent alongside a hash is ignored. Persisted operations are accepted over POST only. Introspection and the landing page are off.
@@ -79,7 +84,7 @@ Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `Bi
 
 ## Logging, tracing and metrics
 
-- **Logs:** structured JSON through Pino (`nestjs-pino`). Every log line for a request carries `trace_id` and `span_id`, added by the OpenTelemetry Pino instrumentation. Authorization and cookie headers are redacted, and `/health` calls are not logged. Set the level with `LOG_LEVEL`.
+- **Logs:** structured JSON through Pino (`nestjs-pino`). Every log line for a request carries `trace_id` and `span_id`, added by the OpenTelemetry Pino instrumentation. Authorization and cookie headers are redacted, and `/health` calls are not logged. Set the level with `LOG_LEVEL` (default `info`; use `debug` locally to also log every database operation, with its duration and ids but never row values).
 - **Trace ids in errors:** every REST error body and GraphQL error (`extensions.traceId`) includes the `traceId` of the failed request. Paste it into the logs (`grep <traceId>`) to see everything that happened for that request.
 - **Traces and logs:** OpenTelemetry instruments HTTP, Express, NestJS, GraphQL, MySQL and the cache client. Spans always exist locally. If `OTEL_EXPORTER_OTLP_ENDPOINT` is set, traces and log records (with their trace ids) are sent over OTLP/HTTP to the ADOT collector, which forwards traces to X-Ray and logs to CloudWatch Logs. Trace ids use the X-Ray format (a timestamp prefix), and both W3C and X-Ray propagation headers are understood.
 - **Metrics:** Prometheus format at `http://<METRICS_HOST>:<METRICS_PORT>/metrics` (default `127.0.0.1:9464`), for example `http_server_request_duration` (request count, latency histogram, by method and status).
@@ -89,24 +94,24 @@ Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `Bi
 
 Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environment is validated once at startup (`src/config`), and every problem is reported together.
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `PORT` | `3000` | HTTP port |
-| `SHUTDOWN_TIMEOUT_MS` | `25000` | Hard limit for draining after SIGTERM/SIGINT |
-| `SHUTDOWN_DRAIN_DELAY_MS` | `0` | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
-| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
-| `OTEL_SERVICE_NAME` | `orderflow-api` | Service name on traces and metrics |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Optional OTLP/HTTP endpoint (the ADOT collector) for traces and logs |
-| `METRICS_HOST`, `METRICS_PORT` | `127.0.0.1`, `9464` | Where `/metrics` listens |
-| `GRAPHQL_ALLOW_ARBITRARY_QUERIES` | `false` | `true` allows raw queries, introspection and the landing page (local development only) |
-| `GRAPHQL_MAX_DEPTH` | `8` | Maximum GraphQL operation depth |
-| `DB_HOST`, `DB_PORT` | required | MySQL address (`terraform output db_host`, `db_port`) |
-| `DB_USER`, `DB_PASSWORD` | required | The **CRUD** database user (read and write data, no schema changes) |
-| `DB_NAME` | required | Database name |
-| `DB_POOL_SIZE` | `10` | Connection pool size |
-| `CACHE_DRIVER` | `REDIS_PROTOCOL` | Which client implementation the code uses. We run Valkey, which `REDIS_PROTOCOL` supports; the code itself is not Valkey-specific |
-| `CACHE_HOST`, `CACHE_PORT` | required | Valkey address (`terraform output cache_host`, `cache_port`) |
-| `CACHE_PASSWORD` | none | Optional cache password |
+| Variable                          | Default             | Meaning                                                                                                                                                   |
+| --------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                            | `3000`              | HTTP port                                                                                                                                                 |
+| `SHUTDOWN_TIMEOUT_MS`             | `25000`             | Hard limit for draining after SIGTERM/SIGINT                                                                                                              |
+| `SHUTDOWN_DRAIN_DELAY_MS`         | `0`                 | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
+| `LOG_LEVEL`                       | `info`              | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                                                                            |
+| `OTEL_SERVICE_NAME`               | `orderflow-api`     | Service name on traces and metrics                                                                                                                        |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`     | none                | Optional OTLP/HTTP endpoint (the ADOT collector) for traces and logs                                                                                      |
+| `METRICS_HOST`, `METRICS_PORT`    | `127.0.0.1`, `9464` | Where `/metrics` listens                                                                                                                                  |
+| `GRAPHQL_ALLOW_ARBITRARY_QUERIES` | `false`             | `true` allows raw queries, introspection and the landing page (local development only)                                                                    |
+| `GRAPHQL_MAX_DEPTH`               | `8`                 | Maximum GraphQL operation depth                                                                                                                           |
+| `DB_HOST`, `DB_PORT`              | required            | MySQL address (`terraform output db_host`, `db_port`)                                                                                                     |
+| `DB_USER`, `DB_PASSWORD`          | required            | The **CRUD** database user (read and write data, no schema changes)                                                                                       |
+| `DB_NAME`                         | required            | Database name                                                                                                                                             |
+| `DB_POOL_SIZE`                    | `10`                | Connection pool size                                                                                                                                      |
+| `CACHE_DRIVER`                    | `REDIS_PROTOCOL`    | Which client implementation the code uses. We run Valkey, which `REDIS_PROTOCOL` supports; the code itself is not Valkey-specific                         |
+| `CACHE_HOST`, `CACHE_PORT`        | required            | Valkey address (`terraform output cache_host`, `cache_port`)                                                                                              |
+| `CACHE_PASSWORD`                  | none                | Optional cache password                                                                                                                                   |
 
 The app code only knows these variables, not whether the services are on Floci or AWS, .
 

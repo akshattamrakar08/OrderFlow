@@ -1,2 +1,4 @@
 export { AllExceptionsFilter } from './all-exceptions.filter';
-export { ErrorResponseDto } from './error.response.dto';
+export { ErrorDetailDto, SystemErrorDto } from './error.response.dto';
+export { HTTP_HEADER } from './http-header.enum';
+export { traceIdMiddleware } from './trace-id.middleware';

@@ -1,18 +1,35 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ERROR_CODE, ErrorDetail, SystemError } from '../errors';
 
-export class ErrorResponseDto {
-  @ApiProperty({ example: 400 })
-  statusCode!: number;
+export class ErrorDetailDto implements ErrorDetail {
+  @ApiProperty({ required: false, example: 'quantity' })
+  field?: string;
 
-  @ApiProperty({ example: 'Bad Request' })
-  error!: string;
+  @ApiProperty({ example: 'quantity must be a positive number' })
+  message!: string;
+}
+
+export class SystemErrorDto implements SystemError {
+  @ApiProperty({
+    enum: ERROR_CODE,
+    enumName: 'ErrorCode',
+    description: 'Stable error number. Clients choose their text from it.',
+    example: ERROR_CODE.NOT_FOUND,
+  })
+  code!: ERROR_CODE;
+
+  @ApiProperty({ example: 404, description: 'The HTTP status of the failure.' })
+  status!: number;
+
+  @ApiProperty({ example: 'Order not found' })
+  message!: string;
 
   @ApiProperty({
-    description: 'One message, or one per validation failure.',
-    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
-    example: 'quantity must be a positive number',
+    required: false,
+    type: [ErrorDetailDto],
+    description: 'One entry per problem, for example one per invalid field.',
   })
-  message!: string | string[];
+  details?: ErrorDetailDto[];
 
   @ApiProperty({
     required: false,

@@ -1,14 +1,23 @@
 import { ClassSerializerInterceptor, Module, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ApiInfoModule } from './api-info/api-info.module';
+import { validationExceptionFactory } from '@utility/errors';
 import { AllExceptionsFilter } from '@utility/http';
+import { AppI18nModule } from '@utility/i18n';
 import { ConfigModule } from './config/config.module';
 import { GraphqlApiModule } from './graphql/graphql-api.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
 
 @Module({
-  imports: [ConfigModule, LoggingModule, HealthModule, GraphqlApiModule, ApiInfoModule],
+  imports: [
+    ConfigModule,
+    LoggingModule,
+    AppI18nModule,
+    HealthModule,
+    GraphqlApiModule,
+    ApiInfoModule,
+  ],
   providers: [
     {
       provide: APP_PIPE,
@@ -16,6 +25,7 @@ import { LoggingModule } from './logging/logging.module';
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
+        exceptionFactory: validationExceptionFactory,
       }),
     },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
