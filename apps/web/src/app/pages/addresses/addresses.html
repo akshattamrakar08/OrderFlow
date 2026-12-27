@@ -1,0 +1,170 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Addresses</h1>
+      <p>Where your orders are sent and billed. Up to 20.</p>
+    </div>
+    <p-button icon="pi pi-plus" label="Add address" (onClick)="openAdd()" />
+  </div>
+
+  @if (loadError()) {
+    <p-message severity="error">{{ loadError() }}</p-message>
+  } @else if (!loading() && addresses().length === 0) {
+    <div class="empty">
+      <i class="pi pi-map-marker"></i>
+      <p>No saved addresses yet.</p>
+      <p-button label="Add your first address" variant="outlined" (onClick)="openAdd()" />
+    </div>
+  } @else {
+    <div class="list">
+      @for (address of addresses(); track address.id) {
+        <article class="address">
+          <div class="address-main">
+            <div class="tags">
+              <p-tag
+                [value]="address.addressType === 'SHIPPING' ? 'Shipping' : 'Billing'"
+                severity="secondary"
+              />
+              @if (address.isDefault) {
+                <p-tag value="Default" severity="info" />
+              }
+            </div>
+            <strong>{{ address.recipientName }}</strong>
+            <span
+              >{{ address.line1 }}
+              @if (address.line2) {
+                , {{ address.line2 }}
+              }
+            </span>
+            <span>
+              {{ address.city }}
+              @if (address.stateRegion) {
+                , {{ address.stateRegion }}
+              }
+              {{ address.postalCode }}
+            </span>
+            <span class="muted">{{ countryName(address.countryCode) }}</span>
+            @if (address.phoneNumber) {
+              <span class="muted">{{ address.phoneNumber }}</span>
+            }
+          </div>
+          <div class="address-actions">
+            @if (!address.isDefault) {
+              <p-button
+                label="Make default"
+                size="small"
+                variant="text"
+                (onClick)="makeDefault(address)"
+              />
+            }
+            <p-button
+              icon="pi pi-pencil"
+              size="small"
+              severity="secondary"
+              variant="text"
+              [rounded]="true"
+              ariaLabel="Edit address"
+              (onClick)="openEdit(address)"
+            />
+            <p-button
+              icon="pi pi-trash"
+              size="small"
+              severity="danger"
+              variant="text"
+              [rounded]="true"
+              ariaLabel="Delete address"
+              (onClick)="confirmDelete(address)"
+            />
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+<p-dialog
+  [header]="title()"
+  [visible]="dialogOpen()"
+  (visibleChange)="dialogOpen.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '34rem', maxWidth: '95vw' }"
+>
+  <form class="form" [formGroup]="form" (ngSubmit)="save()" id="address-form">
+    @if (formError()) {
+      <p-message severity="error" size="small">{{ formError() }}</p-message>
+    }
+    <p-selectbutton
+      formControlName="addressType"
+      [options]="types"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+    />
+    <div class="grid-2">
+      <div class="field">
+        <label for="recipientName">Recipient</label>
+        <input pInputText id="recipientName" formControlName="recipientName" fluid />
+      </div>
+      <div class="field">
+        <label for="phoneNumber">Phone (optional)</label>
+        <input
+          pInputText
+          id="phoneNumber"
+          formControlName="phoneNumber"
+          placeholder="+14155550123"
+          fluid
+        />
+      </div>
+    </div>
+    <div class="field">
+      <label for="line1">Address line 1</label>
+      <input pInputText id="line1" formControlName="line1" fluid />
+    </div>
+    <div class="field">
+      <label for="line2">Address line 2 (optional)</label>
+      <input pInputText id="line2" formControlName="line2" fluid />
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="city">City</label>
+        <input pInputText id="city" formControlName="city" fluid />
+      </div>
+      <div class="field">
+        <label for="stateRegion">State or region</label>
+        <input pInputText id="stateRegion" formControlName="stateRegion" fluid />
+      </div>
+      <div class="field">
+        <label for="postalCode">Postal code</label>
+        <input pInputText id="postalCode" formControlName="postalCode" fluid />
+      </div>
+      <div class="field">
+        <label for="countryCode">Country</label>
+        <p-select
+          inputId="countryCode"
+          formControlName="countryCode"
+          [options]="countries"
+          optionLabel="name"
+          optionValue="code"
+          [filter]="true"
+          filterBy="name"
+          placeholder="Choose a country"
+          appendTo="body"
+          fluid
+        />
+      </div>
+    </div>
+    <label class="toggle">
+      <p-toggleswitch formControlName="isDefault" /> Use as my default for this type
+    </label>
+  </form>
+  <ng-template #footer>
+    <p-button
+      label="Cancel"
+      severity="secondary"
+      variant="text"
+      (onClick)="dialogOpen.set(false)"
+    />
+    <p-button label="Save" [loading]="saving()" (onClick)="save()" />
+  </ng-template>
+</p-dialog>

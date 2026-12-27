@@ -1,0 +1,97 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Profile</h1>
+      <p>Your details and how we contact you.</p>
+    </div>
+  </div>
+
+  @if (customer(); as customer) {
+    <section class="card">
+      <h2>Sign-in</h2>
+      <dl>
+        <div>
+          <dt>Email</dt>
+          <dd>{{ customer.email || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd>{{ customer.phoneNumber || '—' }}</dd>
+        </div>
+      </dl>
+      <small class="muted">Email and phone number cannot be changed yet.</small>
+    </section>
+
+    <form class="card form" [formGroup]="form" (ngSubmit)="save()">
+      <h2>Details</h2>
+      @if (error()) {
+        <p-message severity="error" size="small">{{ error() }}</p-message>
+      }
+      <div class="grid-2">
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <input pInputText id="fullName" formControlName="fullName" fluid />
+        </div>
+        <div class="field">
+          <label for="dateOfBirth">Date of birth</label>
+          <input pInputText id="dateOfBirth" type="date" formControlName="dateOfBirth" fluid />
+        </div>
+        <div class="field">
+          <label for="locale">Language</label>
+          <input pInputText id="locale" formControlName="locale" placeholder="en-US" fluid />
+        </div>
+        <div class="field">
+          <label for="currencyCode">Currency</label>
+          <input
+            pInputText
+            id="currencyCode"
+            formControlName="currencyCode"
+            placeholder="USD"
+            maxlength="3"
+            fluid
+          />
+        </div>
+      </div>
+      <div class="field">
+        <label for="timeZone">Time zone</label>
+        <p-select
+          inputId="timeZone"
+          formControlName="timeZone"
+          [options]="timeZones"
+          [filter]="true"
+          [showClear]="true"
+          placeholder="Choose a time zone"
+          fluid
+        />
+      </div>
+
+      <h2>Notifications</h2>
+      <label class="toggle">
+        <p-toggleswitch formControlName="notifyByEmail" /> Email me about my orders
+      </label>
+      <label class="toggle">
+        <p-toggleswitch formControlName="notifyBySms" /> Text me about my orders
+      </label>
+      <label class="toggle">
+        <p-toggleswitch formControlName="marketingOptIn" /> Send me news and offers
+      </label>
+
+      <div class="actions">
+        <p-button type="submit" label="Save changes" [loading]="saving()" />
+      </div>
+    </form>
+
+    <section class="card danger">
+      <div>
+        <h2>Delete account</h2>
+        <small class="muted">Closes your account and signs you out.</small>
+      </div>
+      <p-button
+        label="Delete account"
+        severity="danger"
+        variant="outlined"
+        (onClick)="confirmDelete()"
+      />
+    </section>
+  }
+</div>

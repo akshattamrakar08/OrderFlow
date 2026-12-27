@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Card } from 'primeng/card';
+import { Session } from '../core/session';
 import { NAV_ITEMS } from '../core/nav';
 
 @Component({
@@ -10,7 +11,7 @@ import { NAV_ITEMS } from '../core/nav';
     <div class="page">
       <div class="page-header">
         <div>
-          <h1>Welcome to OrderFlow</h1>
+          <h1>Welcome, {{ session.displayName() }}</h1>
           <p>Pick an area to get started.</p>
         </div>
       </div>
@@ -60,5 +61,6 @@ import { NAV_ITEMS } from '../core/nav';
   `,
 })
 export class Overview {
+  protected readonly session = inject(Session);
   protected readonly tiles = NAV_ITEMS.filter((item) => item.path !== '');
 }

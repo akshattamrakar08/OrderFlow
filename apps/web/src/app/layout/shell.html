@@ -20,6 +20,18 @@
     </nav>
 
     <div class="sidebar-foot">
+      <div class="user">
+        <i class="pi pi-user"></i>
+        <span class="user-name">{{ session.displayName() }}</span>
+      </div>
+      <p-button
+        icon="pi pi-sign-out"
+        label="Sign out"
+        severity="secondary"
+        variant="text"
+        size="small"
+        (onClick)="signOut()"
+      />
       <p-button
         [icon]="theme.dark() ? 'pi pi-sun' : 'pi pi-moon'"
         [label]="theme.dark() ? 'Light mode' : 'Dark mode'"
