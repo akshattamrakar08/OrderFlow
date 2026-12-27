@@ -1,43 +1,44 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { Select } from 'primeng/select';
-import { SelectButton } from 'primeng/selectbutton';
-import { Tag } from 'primeng/tag';
-import { ToggleSwitch } from 'primeng/toggleswitch';
-import { messageOf } from '../../core/api/api-error';
 import { AddressesApi } from '../../core/api/addresses.api';
+import { messageOf } from '../../core/api/api-error';
 import { Address, AddressInput, AddressType } from '../../core/api/models';
+import { Confirm } from '../../core/confirm';
 import { countries } from '../../core/countries';
+import { Haptics } from '../../core/haptics';
+import { Toast } from '../../core/toast';
+import { Button } from '../../ui/button/button';
+import { Icon } from '../../ui/icon/icon';
+import { PullToRefresh } from '../../ui/pull-to-refresh/pull-to-refresh';
+import { Sheet } from '../../ui/sheet/sheet';
+import { Skeleton } from '../../ui/skeleton/skeleton';
+import { SwipeRow } from '../../ui/swipe-row/swipe-row';
 
 const PHONE = /^\+[1-9]\d{6,14}$/;
+const SWIPE_WIDTH = { withDefault: 168, withoutDefault: 112 };
 
 @Component({
   selector: 'app-addresses',
-  imports: [
-    ReactiveFormsModule,
-    Button,
-    Dialog,
-    InputText,
-    Message,
-    Select,
-    SelectButton,
-    Tag,
-    ToggleSwitch,
-  ],
+  imports: [ReactiveFormsModule, Button, Icon, PullToRefresh, Sheet, Skeleton, SwipeRow],
   templateUrl: './addresses.html',
-  styleUrl: './addresses.css',
+  styleUrl: './addresses.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Addresses implements OnInit {
   private readonly api = inject(AddressesApi);
-  private readonly messages = inject(MessageService);
-  private readonly confirmation = inject(ConfirmationService);
+  private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
+  private readonly haptics = inject(Haptics);
 
   protected readonly countries = countries();
+  protected readonly swipeWidth = SWIPE_WIDTH;
   protected readonly types: { label: string; value: AddressType }[] = [
     { label: 'Shipping', value: 'SHIPPING' },
     { label: 'Billing', value: 'BILLING' },
@@ -45,12 +46,13 @@ export class Addresses implements OnInit {
 
   protected readonly addresses = signal<Address[]>([]);
   protected readonly loading = signal(true);
+  protected readonly refreshing = signal(false);
   protected readonly loadError = signal('');
-  protected readonly dialogOpen = signal(false);
+  protected readonly sheetOpen = signal(false);
   protected readonly editing = signal<Address | null>(null);
   protected readonly saving = signal(false);
   protected readonly formError = signal('');
-  protected readonly title = computed(() => (this.editing() ? 'Edit address' : 'Add address'));
+  protected readonly heading = computed(() => (this.editing() ? 'Edit address' : 'New address'));
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     addressType: ['SHIPPING' as AddressType],
@@ -69,6 +71,11 @@ export class Addresses implements OnInit {
     this.load();
   }
 
+  protected reload(): void {
+    this.refreshing.set(true);
+    this.load();
+  }
+
   protected countryName(code: string): string {
     return this.countries.find((country) => country.code === code)?.name ?? code;
   }
@@ -77,7 +84,7 @@ export class Addresses implements OnInit {
     this.editing.set(null);
     this.formError.set('');
     this.form.reset({ addressType: 'SHIPPING', isDefault: false });
-    this.dialogOpen.set(true);
+    this.sheetOpen.set(true);
   }
 
   protected openEdit(address: Address): void {
@@ -95,7 +102,7 @@ export class Addresses implements OnInit {
       countryCode: address.countryCode,
       isDefault: address.isDefault,
     });
-    this.dialogOpen.set(true);
+    this.sheetOpen.set(true);
   }
 
   protected save(): void {
@@ -124,15 +131,14 @@ export class Addresses implements OnInit {
     request.subscribe({
       next: () => {
         this.saving.set(false);
-        this.dialogOpen.set(false);
-        this.messages.add({
-          severity: 'success',
-          summary: editing ? 'Address updated' : 'Address added',
-        });
+        this.sheetOpen.set(false);
+        this.haptics.success();
+        this.toast.success(editing ? 'Address updated' : 'Address added');
         this.load();
       },
       error: (error: unknown) => {
         this.saving.set(false);
+        this.haptics.warning();
         this.formError.set(messageOf(error));
       },
     });
@@ -140,30 +146,31 @@ export class Addresses implements OnInit {
 
   protected makeDefault(address: Address): void {
     this.api.update(address.id, { isDefault: true }).subscribe({
-      next: () => this.load(),
-      error: (error: unknown) =>
-        this.messages.add({ severity: 'error', summary: messageOf(error) }),
+      next: () => {
+        this.haptics.success();
+        this.toast.success('Default address changed');
+        this.load();
+      },
+      error: (error: unknown) => this.toast.error(messageOf(error)),
     });
   }
 
-  protected confirmDelete(address: Address): void {
-    this.confirmation.confirm({
-      header: 'Delete this address?',
+  protected async remove(address: Address): Promise<void> {
+    const sure = await this.confirm.ask({
+      title: 'Delete this address?',
       message: `${address.line1}, ${address.city}`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonProps: { severity: 'danger' },
-      rejectButtonProps: { severity: 'secondary', variant: 'text' },
-      accept: () =>
-        this.api.delete(address.id).subscribe({
-          next: () => {
-            this.messages.add({ severity: 'success', summary: 'Address deleted' });
-            this.load();
-          },
-          error: (error: unknown) =>
-            this.messages.add({ severity: 'error', summary: messageOf(error) }),
-        }),
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!sure) return;
+    this.api.delete(address.id).subscribe({
+      next: () => {
+        this.haptics.success();
+        this.toast.success('Address deleted');
+        this.addresses.update((list) => list.filter((item) => item.id !== address.id));
+        this.load();
+      },
+      error: (error: unknown) => this.toast.error(messageOf(error)),
     });
   }
 
@@ -173,10 +180,12 @@ export class Addresses implements OnInit {
         this.addresses.set(addresses);
         this.loadError.set('');
         this.loading.set(false);
+        this.refreshing.set(false);
       },
       error: (error: unknown) => {
         this.loadError.set(messageOf(error));
         this.loading.set(false);
+        this.refreshing.set(false);
       },
     });
   }

@@ -1,0 +1,25 @@
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 32px;
+  padding: 56px 16px;
+  text-align: center;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: 20px;
+}
+
+.strong {
+  font-weight: 650;
+}

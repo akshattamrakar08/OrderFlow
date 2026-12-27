@@ -1,27 +1,27 @@
 import { Routes } from '@angular/router';
 import { guestGuard, signedInGuard } from './core/guards';
 import { Shell } from './layout/shell';
-import { AuthLayout } from './pages/auth/auth-layout';
+import { AuthLayout } from './pages/auth/auth-layout/auth-layout';
 
 const comingSoon = [
   {
     path: 'orders',
     title: 'Orders',
     description: 'Place and follow orders.',
-    icon: 'pi-shopping-bag',
+    icon: 'shopping-bag',
   },
-  { path: 'inventory', title: 'Inventory', description: 'Stock levels.', icon: 'pi-box' },
+  { path: 'inventory', title: 'Inventory', description: 'Stock levels.', icon: 'package' },
   {
     path: 'payments',
     title: 'Payments',
     description: 'Payment history.',
-    icon: 'pi-credit-card',
+    icon: 'credit-card',
   },
 ].map(({ path, ...data }) => ({
   path,
   title: `${data.title} · OrderFlow`,
   data,
-  loadComponent: () => import('./pages/coming-soon').then((m) => m.ComingSoon),
+  loadComponent: () => import('./pages/coming-soon/coming-soon').then((m) => m.ComingSoon),
 }));
 
 export const routes: Routes = [
@@ -34,7 +34,7 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         title: 'OrderFlow',
-        loadComponent: () => import('./pages/overview').then((m) => m.Overview),
+        loadComponent: () => import('./pages/overview/overview').then((m) => m.Overview),
       },
       {
         path: 'profile',
@@ -57,18 +57,18 @@ export const routes: Routes = [
         path: 'login',
         title: 'Sign in · OrderFlow',
         canActivate: [guestGuard],
-        loadComponent: () => import('./pages/auth/login').then((m) => m.Login),
+        loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
       },
       {
         path: 'register',
         title: 'Create account · OrderFlow',
         canActivate: [guestGuard],
-        loadComponent: () => import('./pages/auth/register').then((m) => m.Register),
+        loadComponent: () => import('./pages/auth/register/register').then((m) => m.Register),
       },
       {
         path: 'confirm',
         title: 'Confirm account · OrderFlow',
-        loadComponent: () => import('./pages/auth/confirm').then((m) => m.Confirm),
+        loadComponent: () => import('./pages/auth/confirm/confirm').then((m) => m.Confirm),
       },
     ],
   },

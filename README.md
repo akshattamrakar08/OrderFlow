@@ -13,7 +13,7 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 | Terraform for MySQL, Valkey, SQS + DLQs on Floci                                                                     | Working       |
 | DAOs for identities, customers, addresses and system users                                                           | Working       |
 | Customer addresses API (`/customers/me/addresses`: add, list, get, update, delete)                                   | Working       |
-| Web app (Angular, PrimeNG; `apps/web`): register, sign in, profile, addresses                                        | Working       |
+| Web app (Angular, mobile first; `apps/web`): register, sign in, profile, addresses                                   | Working       |
 | Order endpoints, outbox publisher, workers, workflow, order DAOs                                                     | Not built yet |
 | OpenTelemetry, Prometheus, Grafana, CI, tests                                                                        | Working       |
 | Customer lifecycle: register, confirm, login, refresh, logout, get, update, delete (Cognito, cookie sessions, HTTPS) | Working       |

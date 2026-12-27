@@ -1,0 +1,18 @@
+<app-sheet
+  [heading]="confirm.current().title"
+  [open]="confirm.visible()"
+  (openChange)="onOpenChange($event)"
+>
+  @if (confirm.current().message) {
+    <p class="message">{{ confirm.current().message }}</p>
+  }
+  <button sheetFooter appButton variant="ghost" (click)="confirm.answer(false)">Cancel</button>
+  <button
+    sheetFooter
+    appButton
+    [variant]="confirm.current().danger ? 'danger' : 'primary'"
+    (click)="confirm.answer(true)"
+  >
+    {{ confirm.current().confirmLabel || 'Confirm' }}
+  </button>
+</app-sheet>

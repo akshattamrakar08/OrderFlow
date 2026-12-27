@@ -1,65 +1,70 @@
-<div class="shell">
-  <aside class="sidebar" [class.open]="menuOpen()">
-    <a class="brand" routerLink="/" (click)="menuOpen.set(false)">
-      <i class="pi pi-box"></i>
-      <span>OrderFlow</span>
-    </a>
+<aside class="sidebar">
+  <a class="brand" routerLink="/">
+    <img src="favicon.svg" alt="" width="30" height="30" />
+    <span>OrderFlow</span>
+  </a>
 
-    <nav>
-      @for (item of items; track item.path) {
-        <a
-          [routerLink]="'/' + item.path"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: item.path === '' }"
-          (click)="menuOpen.set(false)"
-        >
-          <i class="pi" [class]="item.icon"></i>
-          <span>{{ item.label }}</span>
-        </a>
-      }
-    </nav>
+  <nav aria-label="Main">
+    @for (item of items; track item.path) {
+      <a
+        class="link tap"
+        [routerLink]="'/' + item.path"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: item.path === '' }"
+      >
+        <app-icon [name]="item.icon" [size]="20" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
 
-    <div class="sidebar-foot">
-      <div class="user">
-        <i class="pi pi-user"></i>
-        <span class="user-name">{{ session.displayName() }}</span>
-      </div>
-      <p-button
-        icon="pi pi-sign-out"
-        label="Sign out"
-        severity="secondary"
-        variant="text"
-        size="small"
-        (onClick)="signOut()"
-      />
-      <p-button
-        [icon]="theme.dark() ? 'pi pi-sun' : 'pi pi-moon'"
-        [label]="theme.dark() ? 'Light mode' : 'Dark mode'"
-        severity="secondary"
-        variant="text"
-        size="small"
-        (onClick)="theme.toggle()"
-      />
+  <div class="side-foot">
+    <span class="who">{{ session.displayName() }}</span>
+    <div class="side-actions">
+      <button
+        appButton
+        variant="icon"
+        [attr.aria-label]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        (click)="theme.toggle()"
+      >
+        <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+      </button>
+      <button appButton variant="icon" aria-label="Sign out" (click)="signOut()">
+        <app-icon name="log-out" />
+      </button>
     </div>
-  </aside>
-
-  @if (menuOpen()) {
-    <div class="scrim" (click)="menuOpen.set(false)"></div>
-  }
-
-  <div class="content">
-    <header class="topbar">
-      <p-button
-        icon="pi pi-bars"
-        severity="secondary"
-        variant="text"
-        aria-label="Open menu"
-        (onClick)="menuOpen.set(true)"
-      />
-      <span class="topbar-title">OrderFlow</span>
-    </header>
-    <main>
-      <router-outlet />
-    </main>
   </div>
-</div>
+</aside>
+
+<header class="topbar">
+  <a class="brand" routerLink="/">
+    <img src="favicon.svg" alt="" width="28" height="28" />
+    <span>OrderFlow</span>
+  </a>
+  <button
+    appButton
+    variant="icon"
+    [attr.aria-label]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"
+    (click)="theme.toggle()"
+  >
+    <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+  </button>
+</header>
+
+<main>
+  <router-outlet />
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  @for (item of tabs; track item.path) {
+    <a
+      class="tab"
+      [routerLink]="'/' + item.path"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: item.path === '' }"
+    >
+      <span class="icon"><app-icon [name]="item.icon" [size]="24" /></span>
+      <span class="name">{{ item.tab }}</span>
+    </a>
+  }
+</nav>

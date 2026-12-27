@@ -1,33 +1,44 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { Select } from 'primeng/select';
-import { ToggleSwitch } from 'primeng/toggleswitch';
+import { Router, RouterLink } from '@angular/router';
 import { messageOf } from '../../core/api/api-error';
 import { CustomersApi } from '../../core/api/customers.api';
 import { CustomerChanges } from '../../core/api/models';
+import { Confirm } from '../../core/confirm';
+import { Haptics } from '../../core/haptics';
 import { Session } from '../../core/session';
+import { Theme } from '../../core/theme';
+import { Toast } from '../../core/toast';
+import { Button } from '../../ui/button/button';
+import { Icon } from '../../ui/icon/icon';
 
 const TIME_ZONES = Intl.supportedValuesOf('timeZone');
 
 @Component({
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, Button, InputText, Message, Select, ToggleSwitch],
+  imports: [ReactiveFormsModule, RouterLink, Button, Icon],
   templateUrl: './profile.html',
-  styleUrl: './profile.css',
+  styleUrl: './profile.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Profile {
   private readonly session = inject(Session);
   private readonly customers = inject(CustomersApi);
   private readonly router = inject(Router);
-  private readonly messages = inject(MessageService);
-  private readonly confirmation = inject(ConfirmationService);
+  private readonly toast = inject(Toast);
+  private readonly confirm = inject(Confirm);
+  private readonly haptics = inject(Haptics);
 
+  protected readonly theme = inject(Theme);
   protected readonly customer = this.session.customer;
+  protected readonly initial = computed(() => this.session.displayName().charAt(0).toUpperCase());
   protected readonly timeZones = TIME_ZONES;
   protected readonly saving = signal(false);
   protected readonly error = signal('');
@@ -80,34 +91,37 @@ export class Profile {
     this.session.update(changes).subscribe({
       next: () => {
         this.saving.set(false);
-        this.messages.add({ severity: 'success', summary: 'Profile saved' });
+        this.haptics.success();
+        this.toast.success('Profile saved');
       },
       error: (error: unknown) => {
         this.saving.set(false);
+        this.haptics.warning();
         this.error.set(messageOf(error));
       },
     });
   }
 
-  protected confirmDelete(): void {
-    this.confirmation.confirm({
-      header: 'Delete your account?',
+  protected async signOut(): Promise<void> {
+    await this.session.logout();
+    await this.router.navigate(['/login']);
+  }
+
+  protected async deleteAccount(): Promise<void> {
+    const sure = await this.confirm.ask({
+      title: 'Delete your account?',
       message: 'This signs you out and closes your account. It cannot be undone.',
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete account',
-      rejectLabel: 'Cancel',
-      acceptButtonProps: { severity: 'danger' },
-      rejectButtonProps: { severity: 'secondary', variant: 'text' },
-      accept: () =>
-        this.customers.delete().subscribe({
-          next: () => {
-            this.session.clear();
-            this.messages.add({ severity: 'success', summary: 'Account deleted' });
-            void this.router.navigate(['/login']);
-          },
-          error: (error: unknown) =>
-            this.messages.add({ severity: 'error', summary: messageOf(error) }),
-        }),
+      confirmLabel: 'Delete account',
+      danger: true,
+    });
+    if (!sure) return;
+    this.customers.delete().subscribe({
+      next: () => {
+        this.session.clear();
+        this.toast.success('Account deleted');
+        void this.router.navigate(['/login']);
+      },
+      error: (error: unknown) => this.toast.error(messageOf(error)),
     });
   }
 }

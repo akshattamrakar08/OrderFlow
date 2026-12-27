@@ -1,0 +1,19 @@
+<div class="page">
+  <p class="page-sub">Hello</p>
+  <h1 class="page-title name">{{ session.displayName() }}</h1>
+
+  <div class="tiles">
+    @for (tile of tiles; track tile.path; let i = $index) {
+      <a
+        class="tile card tap"
+        [routerLink]="'/' + tile.path"
+        animate.enter="enter-up"
+        [style.--i]="i"
+      >
+        <span class="badge"><app-icon [name]="tile.icon" [size]="24" /></span>
+        <span class="label">{{ tile.label }}</span>
+        <span class="desc muted">{{ tile.description }}</span>
+      </a>
+    }
+  </div>
+</div>

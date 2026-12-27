@@ -33,5 +33,8 @@ export class Theme {
 
   private apply(): void {
     document.documentElement.classList.toggle(DARK_CLASS, this.dark());
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', this.dark() ? '#09090b' : '#f6f6f8');
   }
 }
