@@ -2,6 +2,7 @@ import { CACHE_DRIVER } from '@datastore';
 import { z } from 'zod';
 import { LOG_LEVEL } from '@utility/logging';
 import { ENV_VAR } from '../common/enums/runtime.enum';
+import { COOKIE_SAME_SITE } from './enums/config.enum';
 import { AppConfig } from './interfaces/app-config.interface';
 
 const DEFAULT_PORT = 3000;
@@ -12,12 +13,17 @@ const DEFAULT_GRAPHQL_MAX_DEPTH = 8;
 const DEFAULT_SERVICE_NAME = 'orderflow-api';
 const DEFAULT_METRICS_HOST = '127.0.0.1';
 const DEFAULT_METRICS_PORT = 9464;
+const DEFAULT_AWS_REGION = 'us-east-1';
 
 const positiveInt = z.coerce.number().int().positive();
 const nonNegativeInt = z.coerce.number().int().min(0);
 const booleanString = z
   .enum(['true', 'false'])
   .default('false')
+  .transform((value) => value === 'true');
+const booleanStringDefaultTrue = z
+  .enum(['true', 'false'])
+  .default('true')
   .transform((value) => value === 'true');
 const requiredString = z.string().min(1);
 
@@ -42,11 +48,30 @@ const envSchema = z.object({
   [ENV_VAR.CACHE_HOST]: requiredString,
   [ENV_VAR.CACHE_PORT]: positiveInt,
   [ENV_VAR.CACHE_PASSWORD]: z.string().min(1).optional(),
+  [ENV_VAR.AWS_REGION]: requiredString.default(DEFAULT_AWS_REGION),
+  [ENV_VAR.COGNITO_USER_POOL_ID]: requiredString,
+  [ENV_VAR.COGNITO_CLIENT_ID]: requiredString,
+  [ENV_VAR.COGNITO_ISSUER]: z.url(),
+  [ENV_VAR.COGNITO_ENDPOINT]: z.url().optional(),
+  [ENV_VAR.COGNITO_AUTO_CONFIRM]: booleanString,
+  [ENV_VAR.COOKIE_SECURE]: booleanStringDefaultTrue,
+  [ENV_VAR.COOKIE_SAME_SITE]: z.enum(COOKIE_SAME_SITE).default(COOKIE_SAME_SITE.STRICT),
+  [ENV_VAR.COOKIE_DOMAIN]: requiredString.optional(),
+  [ENV_VAR.TLS_KEY_PATH]: requiredString.optional(),
+  [ENV_VAR.TLS_CERT_PATH]: requiredString.optional(),
 });
 
 /** Validates the environment once at startup and fails fast, listing every problem. */
 export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
-  const result = envSchema.safeParse(env);
+  const result = envSchema
+    .refine(
+      (values) => Boolean(values[ENV_VAR.TLS_KEY_PATH]) === Boolean(values[ENV_VAR.TLS_CERT_PATH]),
+      {
+        message: `${ENV_VAR.TLS_KEY_PATH} and ${ENV_VAR.TLS_CERT_PATH} must be set together`,
+        path: [ENV_VAR.TLS_KEY_PATH],
+      },
+    )
+    .safeParse(env);
   if (!result.success) {
     const problems = result.error.issues
       .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
@@ -83,5 +108,24 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       port: values[ENV_VAR.CACHE_PORT],
       password: values[ENV_VAR.CACHE_PASSWORD],
     },
+    auth: {
+      cognito: {
+        region: values[ENV_VAR.AWS_REGION],
+        userPoolId: values[ENV_VAR.COGNITO_USER_POOL_ID],
+        clientId: values[ENV_VAR.COGNITO_CLIENT_ID],
+        issuer: values[ENV_VAR.COGNITO_ISSUER],
+        endpoint: values[ENV_VAR.COGNITO_ENDPOINT],
+        autoConfirm: values[ENV_VAR.COGNITO_AUTO_CONFIRM],
+      },
+      cookies: {
+        secure: values[ENV_VAR.COOKIE_SECURE],
+        sameSite: values[ENV_VAR.COOKIE_SAME_SITE],
+        domain: values[ENV_VAR.COOKIE_DOMAIN],
+      },
+    },
+    tls:
+      values[ENV_VAR.TLS_KEY_PATH] && values[ENV_VAR.TLS_CERT_PATH]
+        ? { keyPath: values[ENV_VAR.TLS_KEY_PATH], certPath: values[ENV_VAR.TLS_CERT_PATH] }
+        : undefined,
   };
 }

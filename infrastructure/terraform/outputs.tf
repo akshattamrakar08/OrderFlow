@@ -42,3 +42,16 @@ output "queue_urls" {
 output "dlq_urls" {
   value = { for name, queue in aws_sqs_queue.dlq : name => queue.url }
 }
+
+output "cognito_user_pool_id" {
+  value = aws_cognito_user_pool.customers.id
+}
+
+output "cognito_client_id" {
+  value = aws_cognito_user_pool_client.api.id
+}
+
+output "cognito_issuer" {
+  description = "Token issuer. Floci serves it under its own endpoint; AWS under cognito-idp."
+  value       = var.floci_endpoint != null ? "${var.floci_endpoint}/${aws_cognito_user_pool.customers.id}" : "https://cognito-idp.${var.aws_region}.amazonaws.com/${aws_cognito_user_pool.customers.id}"
+}

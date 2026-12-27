@@ -18,6 +18,7 @@ provider "aws" {
       rds            = endpoints.value
       elasticache    = endpoints.value
       cloudwatchlogs = endpoints.value
+      cognitoidp     = endpoints.value
     }
   }
 }

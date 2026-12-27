@@ -11,6 +11,24 @@
 # Each service receives only the variables it needs from .env, never the admin or
 # alter credentials unless it is the migration job.
 services:
+  # https://orderflow -> the API on https://localhost:3000. Needs the API image once
+  # (`docker compose build api`) and the hosts entry (see the README). Start: `docker compose --profile proxy up -d proxy`.
+  proxy:
+    profiles: ["proxy"]
+    image: orderflow-api:local
+    container_name: orderflow-proxy
+    user: root
+    network_mode: host
+    entrypoint: ["node", "/proxy/dev-proxy.mjs"]
+    environment:
+      PROXY_PORT: "443"
+    healthcheck:
+      disable: true
+    volumes:
+      - ./scripts/dev-proxy.mjs:/proxy/dev-proxy.mjs:ro
+      - ./.certs:/certs:ro
+    restart: unless-stopped
+
   floci:
     image: floci/floci:latest
     container_name: orderflow-floci
