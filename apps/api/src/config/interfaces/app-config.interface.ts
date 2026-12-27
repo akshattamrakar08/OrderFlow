@@ -1,5 +1,6 @@
 import type { CACHE_DRIVER } from '@datastore';
 import type { LOG_LEVEL } from '@utility/logging';
+import type { COOKIE_SAME_SITE } from '../enums/config.enum';
 
 export interface AppConfig {
   port: number;
@@ -35,5 +36,24 @@ export interface AppConfig {
     host: string;
     port: number;
     password?: string;
+  };
+  auth: {
+    cognito: {
+      region: string;
+      userPoolId: string;
+      clientId: string;
+      issuer: string;
+      endpoint?: string;
+      autoConfirm: boolean;
+    };
+    cookies: {
+      secure: boolean;
+      sameSite: COOKIE_SAME_SITE;
+      domain?: string;
+    };
+  };
+  tls?: {
+    keyPath: string;
+    certPath: string;
   };
 }

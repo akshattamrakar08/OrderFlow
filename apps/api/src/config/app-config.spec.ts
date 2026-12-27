@@ -1,5 +1,6 @@
 import { CACHE_DRIVER } from '@datastore';
 import { ENV_VAR } from '../common/enums/runtime.enum';
+import { COOKIE_SAME_SITE } from './enums/config.enum';
 import { loadAppConfig } from './app-config';
 
 const validEnv = {
@@ -10,6 +11,9 @@ const validEnv = {
   [ENV_VAR.DB_NAME]: 'orderflow',
   [ENV_VAR.CACHE_HOST]: 'localhost',
   [ENV_VAR.CACHE_PORT]: '6379',
+  [ENV_VAR.COGNITO_USER_POOL_ID]: 'us-east-1_abc',
+  [ENV_VAR.COGNITO_CLIENT_ID]: 'client-1',
+  [ENV_VAR.COGNITO_ISSUER]: 'http://localhost:4566/us-east-1_abc',
 };
 
 describe('loadAppConfig', () => {
@@ -40,6 +44,42 @@ describe('loadAppConfig', () => {
       port: 6379,
       password: undefined,
     });
+    expect(config.auth).toEqual({
+      cognito: {
+        region: 'us-east-1',
+        userPoolId: 'us-east-1_abc',
+        clientId: 'client-1',
+        issuer: 'http://localhost:4566/us-east-1_abc',
+        endpoint: undefined,
+        autoConfirm: false,
+      },
+      cookies: { secure: true, sameSite: COOKIE_SAME_SITE.STRICT, domain: undefined },
+    });
+    expect(config.tls).toBeUndefined();
+  });
+
+  it('turns on HTTPS when both TLS files are given, and rejects only one', () => {
+    const both = {
+      ...validEnv,
+      [ENV_VAR.TLS_KEY_PATH]: '/k.pem',
+      [ENV_VAR.TLS_CERT_PATH]: '/c.pem',
+    };
+    expect(loadAppConfig(both).tls).toEqual({ keyPath: '/k.pem', certPath: '/c.pem' });
+    expect(() => loadAppConfig({ ...validEnv, [ENV_VAR.TLS_KEY_PATH]: '/k.pem' })).toThrow(
+      /must be set together/,
+    );
+  });
+
+  it('reads the cookie and auto-confirm switches', () => {
+    const config = loadAppConfig({
+      ...validEnv,
+      [ENV_VAR.COOKIE_SECURE]: 'false',
+      [ENV_VAR.COOKIE_SAME_SITE]: 'lax',
+      [ENV_VAR.COOKIE_DOMAIN]: 'example.com',
+      [ENV_VAR.COGNITO_AUTO_CONFIRM]: 'true',
+    });
+    expect(config.auth.cookies).toEqual({ secure: false, sameSite: 'lax', domain: 'example.com' });
+    expect(config.auth.cognito.autoConfirm).toBe(true);
   });
 
   it('fails fast and names every missing or invalid variable', () => {

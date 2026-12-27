@@ -27,7 +27,7 @@ yarn start:api:dev     # watch mode; loads .env automatically
 Check it:
 
 ```bash
-curl http://localhost:3000/health
+curl http://localhost:3000/health          # with HTTPS on: curl -k https://localhost:3000/health
 curl http://localhost:3000/health/ready
 ```
 
@@ -50,12 +50,36 @@ node --env-file=.env dist/apps/api/src/main.js
 
 ## API conventions
 
-- **Docs:** Swagger UI at `http://localhost:3000/docs`, OpenAPI JSON at `/docs-json`. Every endpoint and DTO is documented with Swagger decorators.
+- **Docs:** Swagger UI at `/docs` and OpenAPI JSON at `/docs-json`, on the same address and scheme as the API: `https://localhost:3000/docs` when `TLS_KEY_PATH` and `TLS_CERT_PATH` are set (the default in `.env.example`, so the browser warns about the self-signed certificate once), `http://localhost:3000/docs` when they are not. Every endpoint and DTO is documented with Swagger decorators.
 - **Validation:** a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) validates every request DTO. Unknown properties are rejected.
 - **Errors:** one shape for every failure, on REST and on GraphQL: `{ code, status, message, details?, traceId? }`. REST sends it as the response body; GraphQL sends it as `errors[n].extensions`. `code` is a stable four-digit error number (for example `1003` for not found) that clients use to choose their text; `message` is the translated text for that code; `details` lists one `{ field?, message }` per problem, such as each invalid field (code `1009`). Services throw `DomainError` with an `ERROR_CODE`, mapped to an HTTP status and a log level in two tables. Unexpected errors return a generic `1001` and are logged, never leaked.
 - **Language:** messages are in English (US), the only supported language. The `x-lang` and `Accept-Language` headers are read; anything else answers in `en-US`.
 - **Trace id:** every response, success or error, REST or GraphQL, has an `x-trace-id` header. Quote it when reporting a problem: the same id is in the error body and in every log line (`trace_id`).
 - **BIGINT values:** use `@BigIntString()` on DTO fields for ids and amounts. They are numbers inside the app and strings on the wire; invalid, negative, non-canonical or unsafe values are rejected. Responses are serialized through the global `ClassSerializerInterceptor`, so return DTO class instances.
+
+## A friendly HTTPS address: `https://orderflow`
+
+The API serves HTTPS on `localhost:3000`. To use `https://orderflow/docs` (port 443, no port number) instead:
+
+1. Make the name point at this machine, once (needs `sudo`):
+
+   ```bash
+   echo '127.0.0.1 orderflow orderflow.test' | sudo tee -a /etc/hosts
+   ```
+
+2. Create the certificate (it names `orderflow`, `orderflow.test` and `localhost`) and restart the API so it loads it:
+
+   ```bash
+   yarn certs:dev
+   ```
+
+3. Start the proxy. It reuses the API image, so build that once first (`docker compose build api`):
+
+   ```bash
+   docker compose --profile proxy up -d proxy
+   ```
+
+`https://orderflow/docs` now reaches the API through a small proxy (`scripts/dev-proxy.mjs`) that checks the API's certificate against the dev certificate. The browser warns about the self-signed certificate once. The session cookies work on this address like on any other. Stop the proxy with `docker compose --profile proxy stop proxy`.
 
 ## GraphQL
 
@@ -94,24 +118,30 @@ Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `Bi
 
 Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environment is validated once at startup (`src/config`), and every problem is reported together.
 
-| Variable                          | Default             | Meaning                                                                                                                                                   |
-| --------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                            | `3000`              | HTTP port                                                                                                                                                 |
-| `SHUTDOWN_TIMEOUT_MS`             | `25000`             | Hard limit for draining after SIGTERM/SIGINT                                                                                                              |
-| `SHUTDOWN_DRAIN_DELAY_MS`         | `0`                 | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
-| `LOG_LEVEL`                       | `info`              | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                                                                            |
-| `OTEL_SERVICE_NAME`               | `orderflow-api`     | Service name on traces and metrics                                                                                                                        |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`     | none                | Optional OTLP/HTTP endpoint (the ADOT collector) for traces and logs                                                                                      |
-| `METRICS_HOST`, `METRICS_PORT`    | `127.0.0.1`, `9464` | Where `/metrics` listens                                                                                                                                  |
-| `GRAPHQL_ALLOW_ARBITRARY_QUERIES` | `false`             | `true` allows raw queries, introspection and the landing page (local development only)                                                                    |
-| `GRAPHQL_MAX_DEPTH`               | `8`                 | Maximum GraphQL operation depth                                                                                                                           |
-| `DB_HOST`, `DB_PORT`              | required            | MySQL address (`terraform output db_host`, `db_port`)                                                                                                     |
-| `DB_USER`, `DB_PASSWORD`          | required            | The **CRUD** database user (read and write data, no schema changes)                                                                                       |
-| `DB_NAME`                         | required            | Database name                                                                                                                                             |
-| `DB_POOL_SIZE`                    | `10`                | Connection pool size                                                                                                                                      |
-| `CACHE_DRIVER`                    | `REDIS_PROTOCOL`    | Which client implementation the code uses. We run Valkey, which `REDIS_PROTOCOL` supports; the code itself is not Valkey-specific                         |
-| `CACHE_HOST`, `CACHE_PORT`        | required            | Valkey address (`terraform output cache_host`, `cache_port`)                                                                                              |
-| `CACHE_PASSWORD`                  | none                | Optional cache password                                                                                                                                   |
+| Variable                                                      | Default                 | Meaning                                                                                                                                                   |
+| ------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `COGNITO_ISSUER` | required                | From `terraform output`                                                                                                                                   |
+| `COGNITO_ENDPOINT`                                            | unset                   | Floci URL; leave unset on AWS                                                                                                                             |
+| `COGNITO_AUTO_CONFIRM`                                        | `false`                 | Confirm new customers at once. Local only: Floci sends no email or SMS                                                                                    |
+| `AWS_REGION`                                                  | `us-east-1`             | Region of the user pool                                                                                                                                   |
+| `COOKIE_SECURE`, `COOKIE_SAME_SITE`, `COOKIE_DOMAIN`          | `true`, `strict`, unset | Session cookie attributes                                                                                                                                 |
+| `TLS_KEY_PATH`, `TLS_CERT_PATH`                               | unset                   | Serve HTTPS when both are set (`yarn certs:dev`)                                                                                                          |
+| `PORT`                                                        | `3000`                  | HTTP port                                                                                                                                                 |
+| `SHUTDOWN_TIMEOUT_MS`                                         | `25000`                 | Hard limit for draining after SIGTERM/SIGINT                                                                                                              |
+| `SHUTDOWN_DRAIN_DELAY_MS`                                     | `0`                     | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
+| `LOG_LEVEL`                                                   | `info`                  | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                                                                            |
+| `OTEL_SERVICE_NAME`                                           | `orderflow-api`         | Service name on traces and metrics                                                                                                                        |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                 | none                    | Optional OTLP/HTTP endpoint (the ADOT collector) for traces and logs                                                                                      |
+| `METRICS_HOST`, `METRICS_PORT`                                | `127.0.0.1`, `9464`     | Where `/metrics` listens                                                                                                                                  |
+| `GRAPHQL_ALLOW_ARBITRARY_QUERIES`                             | `false`                 | `true` allows raw queries, introspection and the landing page (local development only)                                                                    |
+| `GRAPHQL_MAX_DEPTH`                                           | `8`                     | Maximum GraphQL operation depth                                                                                                                           |
+| `DB_HOST`, `DB_PORT`                                          | required                | MySQL address (`terraform output db_host`, `db_port`)                                                                                                     |
+| `DB_USER`, `DB_PASSWORD`                                      | required                | The **CRUD** database user (read and write data, no schema changes)                                                                                       |
+| `DB_NAME`                                                     | required                | Database name                                                                                                                                             |
+| `DB_POOL_SIZE`                                                | `10`                    | Connection pool size                                                                                                                                      |
+| `CACHE_DRIVER`                                                | `REDIS_PROTOCOL`        | Which client implementation the code uses. We run Valkey, which `REDIS_PROTOCOL` supports; the code itself is not Valkey-specific                         |
+| `CACHE_HOST`, `CACHE_PORT`                                    | required                | Valkey address (`terraform output cache_host`, `cache_port`)                                                                                              |
+| `CACHE_PASSWORD`                                              | none                    | Optional cache password                                                                                                                                   |
 
 The app code only knows these variables, not whether the services are on Floci or AWS, .
 

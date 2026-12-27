@@ -4,7 +4,7 @@ import { CACHE_DRIVER } from '@datastore';
 import { LOG_LEVEL } from '@utility/logging';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
-import { CONFIG_TOKEN } from '../../src/config/enums/config.enum';
+import { CONFIG_TOKEN, COOKIE_SAME_SITE } from '../../src/config/enums/config.enum';
 import { AppConfig } from '../../src/config/interfaces/app-config.interface';
 import { DATASTORE_TOKEN } from '../../src/datastore/enums/datastore.enum';
 
@@ -49,6 +49,16 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     },
     database: { host: 'unused', port: 1, user: 'u', password: 'p', database: 'd', poolSize: 1 },
     cache: { driver: CACHE_DRIVER.REDIS_PROTOCOL, host: 'unused', port: 1 },
+    auth: {
+      cognito: {
+        region: 'us-east-1',
+        userPoolId: 'us-east-1_test',
+        clientId: 'test-client',
+        issuer: 'http://localhost:4566/us-east-1_test',
+        autoConfirm: false,
+      },
+      cookies: { secure: false, sameSite: COOKIE_SAME_SITE.STRICT },
+    },
   };
 
   const moduleRef = await Test.createTestingModule({

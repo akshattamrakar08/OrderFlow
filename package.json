@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "graphql:manifest": "node scripts/generate-persisted-queries.mjs",
     "graphql:manifest:check": "node scripts/generate-persisted-queries.mjs --check",
-    "test:integration": "node --env-file=.env node_modules/jest/bin/jest.js --config jest.integration.config.js --runInBand"
+    "test:integration": "node --env-file=.env node_modules/jest/bin/jest.js --config jest.integration.config.js --runInBand",
+    "certs:dev": "bash scripts/generate-dev-cert.sh"
   },
   "dependencies": {
     "@apollo/server": "^5",
