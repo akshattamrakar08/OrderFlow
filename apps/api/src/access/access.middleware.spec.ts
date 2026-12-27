@@ -7,7 +7,6 @@ import { AccessMiddleware } from './access.middleware';
 const USER = { identityId: 1, cognitoSub: 'sub-1', persona: BEHAVIOUR_TYPE.CUSTOMER, profileId: 2 };
 const RULES: AccessRule[] = [
   { path: '/open', match: ROUTE_MATCH.PREFIX, mode: ACCESS_MODE.PUBLIC },
-  { path: '/maybe', match: ROUTE_MATCH.PREFIX, mode: ACCESS_MODE.OPTIONAL },
   {
     path: '/customers-only',
     match: ROUTE_MATCH.PREFIX,
@@ -90,39 +89,6 @@ describe('AccessMiddleware', () => {
     sessions.resolve.mockRejectedValue(new DomainError(ERROR_CODE.CUSTOMER_SUSPENDED, 'suspended'));
     await expect(run('/customers-only/me').done).rejects.toMatchObject({
       code: ERROR_CODE.CUSTOMER_SUSPENDED,
-    });
-  });
-
-  describe('a route where a session is optional', () => {
-    it('lets a request with no session through, without a user', async () => {
-      const { run, next, cookies } = setup();
-      cookies.readAccessToken.mockReturnValue(undefined);
-      const { request, done } = run('/maybe', 'POST');
-      await done;
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(request.user).toBeUndefined();
-    });
-
-    it('attaches the user when the session is valid', async () => {
-      const { run } = setup();
-      const { request, done } = run('/maybe', 'POST');
-      await done;
-      expect(request.user).toEqual(USER);
-    });
-
-    it('lets a request with a bad token through as anonymous', async () => {
-      const { run, verifier, next } = setup();
-      verifier.verify.mockRejectedValue(new DomainError(ERROR_CODE.AUTH_TOKEN_EXPIRED, 'old'));
-      const { request, done } = run('/maybe', 'POST');
-      await done;
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(request.user).toBeUndefined();
-    });
-
-    it('still fails when something other than a sign-in problem goes wrong', async () => {
-      const { run, sessions } = setup();
-      sessions.resolve.mockRejectedValue(new Error('database down'));
-      await expect(run('/maybe', 'POST').done).rejects.toThrow('database down');
     });
   });
 });

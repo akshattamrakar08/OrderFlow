@@ -115,7 +115,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
 
   it('registers a customer, saving the identity, the customer and their link as the API', async () => {
     const response = await request(server)
-      .post('/customers')
+      .post('/customers/register')
       .send({
         email,
         password: PASSWORD,
@@ -152,7 +152,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
 
   it('refuses the same email twice, with one clear error', async () => {
     const response = await request(server)
-      .post('/customers')
+      .post('/customers/register')
       .send({ email: email.toUpperCase(), password: PASSWORD, fullName: 'Ada Again' })
       .expect(409);
     expect(response.body).toMatchObject({ code: ERROR_CODE.USER_EMAIL_TAKEN, status: 409 });
@@ -162,7 +162,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
   it('rejects a weak password and leaves nothing behind in the database or at Cognito', async () => {
     const weak = `${MARKER}-weak-${Date.now()}@example.com`;
     const response = await request(server)
-      .post('/customers')
+      .post('/customers/register')
       .send({ email: weak, password: 'alllowercase', fullName: 'Weak' })
       .expect(400);
     expect(response.body).toMatchObject({ code: ERROR_CODE.VALIDATION_FAILED });
@@ -176,7 +176,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
 
   it('needs an email or a phone number', async () => {
     const response = await request(server)
-      .post('/customers')
+      .post('/customers/register')
       .send({ password: PASSWORD, fullName: 'Nobody' })
       .expect(400);
     expect(response.body.code).toBe(ERROR_CODE.USER_CONTACT_REQUIRED);
@@ -364,7 +364,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
 
   it('lets the same email register again once the first customer is deleted', async () => {
     const response = await request(server)
-      .post('/customers')
+      .post('/customers/register')
       .send({ email, password: PASSWORD, fullName: 'Ada Returns' })
       .expect(201);
     expect(Number(response.body.id)).not.toBe(customerId);
@@ -376,7 +376,7 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
   it('registers and signs in with a phone number alone', async () => {
     const phoneNumber = `${PHONE_PREFIX}${String(Date.now()).slice(-7)}`;
     const registered = await request(server)
-      .post('/customers')
+      .post('/customers/register')
       .send({ phoneNumber, password: PASSWORD, fullName: 'Phone Only' });
     expect(registered.status).toBe(201);
     expect(registered.body).toEqual({ id: expect.stringMatching(/^\d+$/), status: true });

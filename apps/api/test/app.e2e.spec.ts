@@ -6,15 +6,9 @@ import { HTTP_HEADER } from '@utility/http';
 import { EN_US_ERROR_MESSAGES as MESSAGES } from '@utility/i18n';
 import { HEALTH_STATUS, DEPENDENCY_STATUS } from '../src/health/enums/health.enum';
 import { ShutdownCoordinator } from '../src/health/shutdown.coordinator';
-import manifest from '../src/graphql/persisted-queries.manifest.json';
 import { createTestApp, TestApp } from './support/create-test-app';
+import { SIGNED_IN_COOKIE, signedInOverrides } from './support/signed-in';
 import { TestController } from './support/test.controller';
-
-const [apiInfoHash] = Object.keys(manifest);
-const persisted = (sha256Hash: string, extra: object = {}) => ({
-  extensions: { persistedQuery: { version: 1, sha256Hash } },
-  ...extra,
-});
 
 describe('API (e2e)', () => {
   describe('health', () => {
@@ -158,93 +152,16 @@ describe('API (e2e)', () => {
     });
   });
 
-  describe('GraphQL, production mode (persisted operations only)', () => {
-    let testApp: TestApp;
-    let server: ReturnType<INestApplication['getHttpServer']>;
-
-    beforeAll(async () => {
-      testApp = await createTestApp({ allowArbitraryQueries: false });
-      server = testApp.app.getHttpServer();
-    });
-    afterAll(() => testApp.app.close());
-
-    it('runs a persisted operation by hash', async () => {
-      const response = await request(server)
-        .post('/graphql')
-        .send(persisted(apiInfoHash))
-        .expect(200);
-      expect(response.body.data.apiInfo).toEqual({ name: 'OrderFlow API', version: '0.0.1' });
-    });
-
-    it('ignores query text sent next to a hash', async () => {
-      const response = await request(server)
-        .post('/graphql')
-        .send(persisted(apiInfoHash, { query: '{ __typename }' }))
-        .expect(200);
-      expect(response.body.data.apiInfo.name).toBe('OrderFlow API');
-    });
-
-    it('rejects an unknown hash', async () => {
-      await request(server)
-        .post('/graphql')
-        .send(persisted('0'.repeat(64)))
-        .expect(400, {
-          code: ERROR_CODE.INVALID_REQUEST,
-          status: 400,
-          message: MESSAGES[ERROR_CODE.INVALID_REQUEST],
-          details: [{ message: 'Unknown persisted operation' }],
-        });
-    });
-
-    it('rejects raw queries and introspection', async () => {
-      for (const query of ['{ apiInfo { name } }', '{ __schema { types { name } } }']) {
-        await request(server)
-          .post('/graphql')
-          .send({ query })
-          .expect(400, {
-            code: ERROR_CODE.INVALID_REQUEST,
-            status: 400,
-            message: MESSAGES[ERROR_CODE.INVALID_REQUEST],
-            details: [{ message: 'Only persisted operations are accepted' }],
-          });
-      }
-    });
-  });
-
-  describe('GraphQL, local mode (arbitrary queries allowed)', () => {
-    let testApp: TestApp;
-    let server: ReturnType<INestApplication['getHttpServer']>;
-
-    beforeAll(async () => {
-      testApp = await createTestApp({ allowArbitraryQueries: true });
-      server = testApp.app.getHttpServer();
-    });
-    afterAll(() => testApp.app.close());
-
-    it('accepts raw queries', async () => {
-      const response = await request(server)
-        .post('/graphql')
-        .send({ query: '{ apiInfo { name version } }' })
-        .expect(200);
-      expect(response.body.data.apiInfo.version).toBe('0.0.1');
-    });
-
-    it('allows introspection', async () => {
-      const response = await request(server)
-        .post('/graphql')
-        .send({ query: '{ __schema { queryType { name } } }' })
-        .expect(200);
-      expect(response.body.data.__schema.queryType.name).toBe('Query');
-    });
-  });
-
   describe('trace id response header', () => {
     const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
     let testApp: TestApp;
     let server: ReturnType<INestApplication['getHttpServer']>;
 
     beforeAll(async () => {
-      testApp = await createTestApp({ allowArbitraryQueries: true, controllers: [TestController] });
+      testApp = await createTestApp({
+        controllers: [TestController],
+        overrides: signedInOverrides(),
+      });
       server = testApp.app.getHttpServer();
     });
     afterAll(() => testApp.app.close());
@@ -265,35 +182,23 @@ describe('API (e2e)', () => {
       expect(response.body.traceId).toBe(traceId);
     });
 
-    it('is sent on a GraphQL response, success or error', async () => {
-      const ok = await request(server).post('/graphql').send({ query: '{ apiInfo { name } }' });
-      expect(ok.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
-      const failed = await request(server).post('/graphql').send({ query: '{ nothing }' });
-      expect(failed.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
-      expect(failed.body.errors[0].extensions.traceId).toBe(traceId);
+    it('is sent on a route that needs a session and is refused for having none', async () => {
+      const response = await request(server).get('/orders');
+      expect(response.status).toBe(401);
+      expect(response.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
+      expect(response.body.traceId).toBe(traceId);
+    });
+
+    it('is sent on a route that needs a session and gets one', async () => {
+      const response = await request(server).get('/orders').set('Cookie', SIGNED_IN_COOKIE);
+      expect(response.status).toBe(404);
+      expect(response.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
     });
 
     it('is left out when there is no active span, rather than sent empty', async () => {
       jest.restoreAllMocks();
       const response = await request(server).get('/health').expect(200);
       expect(response.headers).not.toHaveProperty(HTTP_HEADER.TRACE_ID);
-    });
-  });
-
-  describe('GraphQL depth limit', () => {
-    it('rejects operations deeper than GRAPHQL_MAX_DEPTH', async () => {
-      const { app } = await createTestApp({ allowArbitraryQueries: true, graphqlMaxDepth: 1 });
-      const response = await request(app.getHttpServer())
-        .post('/graphql')
-        .send({ query: '{ apiInfo { name } }' })
-        .expect(400);
-      expect(response.body.errors[0].extensions).toMatchObject({
-        code: ERROR_CODE.INVALID_REQUEST,
-        status: 400,
-        message: MESSAGES[ERROR_CODE.INVALID_REQUEST],
-        details: [{ message: 'Operation depth 2 exceeds the limit of 1' }],
-      });
-      await app.close();
     });
   });
 });

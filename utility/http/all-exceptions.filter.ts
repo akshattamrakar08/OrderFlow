@@ -12,7 +12,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') {
-      throw exception; // GraphQL and other transports format their own errors
+      throw exception; // other transports (queue consumers) handle their own errors
     }
     const traceId = trace.getActiveSpan()?.spanContext().traceId;
     const error = toSystemError(exception, traceId);

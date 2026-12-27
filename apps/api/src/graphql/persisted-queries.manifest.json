@@ -1,3 +1,0 @@
-{
-  "089d47b35a7612e48702391acb90a8180dcbe8896f411eb8298ef9a855737f8d": "query ApiInfo {\n  apiInfo {\n    name\n    version\n  }\n}"
-}

@@ -45,7 +45,7 @@ export class CustomersController {
     private readonly cookies: SessionCookies,
   ) {}
 
-  @Post()
+  @Post(CUSTOMER_ROUTE.REGISTER)
   @ApiOperation({ summary: 'Register a customer with an email or a phone number' })
   @ApiCreatedResponse({ type: AddResponseDto })
   async register(@Body() body: RegisterCustomerRequestDto): Promise<AddResponseDto> {

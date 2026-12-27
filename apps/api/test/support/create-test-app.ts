@@ -18,9 +18,8 @@ const TEST_ROUTE_RULE: AccessRule = {
 };
 
 export interface TestAppOptions {
-  allowArbitraryQueries?: boolean;
-  graphqlMaxDepth?: number;
   controllers?: Type<unknown>[];
+  providers?: Type<unknown>[];
   overrides?: { provide: unknown; useValue: unknown }[];
 }
 
@@ -32,7 +31,7 @@ export interface TestApp {
 
 /**
  * Boots the real AppModule with the database and cache replaced by fakes, so e2e tests need no
- * infrastructure. Everything else (pipes, filters, GraphQL, health) is the production wiring.
+ * infrastructure. Everything else (pipes, filters, access, health) is the production wiring.
  */
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const database = {
@@ -47,10 +46,6 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     port: 0,
     shutdownTimeoutMs: 1_000,
     shutdownDrainDelayMs: 0,
-    graphql: {
-      allowArbitraryQueries: options.allowArbitraryQueries ?? false,
-      maxDepth: options.graphqlMaxDepth ?? 8,
-    },
     logging: { level: LOG_LEVEL.SILENT },
     telemetry: {
       serviceName: 'orderflow-api-test',
@@ -74,6 +69,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   let builder = Test.createTestingModule({
     imports: [AppModule],
     controllers: options.controllers ?? [],
+    providers: options.providers ?? [],
   })
     .overrideProvider(CONFIG_TOKEN.APP_CONFIG)
     .useValue(config)

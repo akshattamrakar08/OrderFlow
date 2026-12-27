@@ -37,7 +37,6 @@ describe('loadAppConfig', () => {
       metricsHost: '127.0.0.1',
       metricsPort: 9464,
     });
-    expect(config.graphql).toEqual({ allowArbitraryQueries: false, maxDepth: 8 });
     expect(config.cache).toEqual({
       driver: CACHE_DRIVER.REDIS_PROTOCOL,
       host: 'localhost',
