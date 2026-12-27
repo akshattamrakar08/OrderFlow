@@ -8,6 +8,7 @@ Creates everything that is AWS-dependent: **MySQL** (RDS), **Valkey** (ElastiCac
 | --- | --- |
 | `aws_db_instance` (MySQL 8.0) | `localhost:7001`, database `orderflow` |
 | `aws_elasticache_cluster` (Valkey) | `localhost:6379` |
+| `aws_cloudwatch_log_group` | `/orderflow/api`, where the ADOT collector writes application logs |
 | `aws_sqs_queue` x3 + 3 DLQs | `orderflow-inventory`, `-payment`, `-workflow` and `<name>-dlq`, redrive after 5 receives |
 
 IAM roles and policies are not defined yet.
@@ -49,6 +50,7 @@ IAM roles and policies are not defined yet.
 | `db_host`, `db_port`, `db_name`, `db_username` | Database settings (see the table below) |
 | `cache_host`, `cache_port` | Valkey client |
 | `queue_urls`, `dlq_urls` | SQS producers and consumers |
+| `app_log_group_name` | `APP_LOG_GROUP_NAME` for the ADOT collector |
 
 Apps read these through environment variables. No host, port or queue URL is hardcoded in application code.
 

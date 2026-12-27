@@ -12,11 +12,12 @@ provider "aws" {
   dynamic "endpoints" {
     for_each = var.floci_endpoint != null ? [var.floci_endpoint] : []
     content {
-      iam         = endpoints.value
-      sts         = endpoints.value
-      sqs         = endpoints.value
-      rds         = endpoints.value
-      elasticache = endpoints.value
+      iam            = endpoints.value
+      sts            = endpoints.value
+      sqs            = endpoints.value
+      rds            = endpoints.value
+      elasticache    = endpoints.value
+      cloudwatchlogs = endpoints.value
     }
   }
 }

@@ -29,7 +29,7 @@ orderflow/
 ├── utility/                  Code every app shares: BigInt, errors, HTTP error filter, shutdown, logging, telemetry (`@utility/<concern>`)
 ├── infrastructure/
 │   └── terraform/            MySQL (RDS), Valkey (ElastiCache), SQS queues + DLQs
-├── observability/            Prometheus config, Grafana provisioning and the dashboard
+├── observability/            ADOT collector config, Prometheus config, Grafana provisioning and the dashboard
 ├── docker-compose.yml        Floci (default), plus `liquibase`, `api`, `prometheus`, `grafana` on demand
 ├── .claude/CODE_STANDARDS.md The coding standards for this project
 ├── .env.example              Environment variables (copy to .env)
@@ -113,18 +113,32 @@ Run these from the repository root, in order.
 
 ## Observability
 
-Logs, traces and metrics use OpenTelemetry and Pino (details in [apps/api/README.md](apps/api/README.md)). To see metrics and a dashboard:
+| Signal | Path | Where you see it |
+| --- | --- | --- |
+| Metrics | API `/metrics` ← Prometheus | Grafana (Prometheus datasource) |
+| Traces | API → ADOT collector → **X-Ray** | Grafana (X-Ray datasource) |
+| Logs | API (Pino) → ADOT collector → **CloudWatch Logs** | Grafana (CloudWatch datasource) |
+
+X-Ray and CloudWatch Logs are AWS services that Floci provides locally, so **traces are stored inside Floci** (in memory: up to 10,000 traces, gone when Floci restarts). Moving to real AWS changes the collector's endpoint and credentials, not the apps.
 
 ```bash
-docker compose up -d --build api prometheus grafana
+docker compose up -d --build api adot prometheus grafana
 ```
 
 | Tool | Address | Notes |
 | --- | --- | --- |
-| Grafana | `http://localhost:3001` | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`. The **OrderFlow API** dashboard is provisioned (request rate by status, latency p50/p95, 5xx ratio). |
-| Prometheus | `http://localhost:9090` | Scrapes the API container every 10 seconds. |
+| Grafana | `http://localhost:3001` | User `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`. The **OrderFlow API** dashboard has request rate, latency and 5xx ratio (Prometheus), application logs (CloudWatch), the service map (X-Ray) and a trace viewer. |
+| Prometheus | `http://localhost:9090` | Scrapes the API every 10 seconds. |
+| ADOT collector | `localhost:4318` (OTLP/HTTP) | Receives traces and logs from the API. |
 
-Prometheus also tries the API running on your machine (`yarn start:api:dev`) at `host.docker.internal:9464`. For that, set `METRICS_HOST=0.0.0.0` in `.env` so the container can reach it; otherwise that target shows as down, which is harmless.
+**Finding a request.** Every error response carries a `traceId`, and every log line has `traceId` and `spanId`. Paste the `traceId` into the **Trace id** box at the top of the dashboard to see that request's spans. The same id finds its log lines in the CloudWatch logs panel.
+
+**Limitations with Floci** (real AWS does not have them):
+- The X-Ray datasource's **Save & test** button reports an error, because Floci does not implement `GetGroups`. Queries work.
+- The X-Ray **trace list** query crashes the Grafana plugin, because Floci's trace summaries are sparser than AWS's. Use the **service map**, or open a trace by id.
+- Floci keeps traces and logs in memory only. After a Floci restart, run `terraform apply` again (it recreates the log group).
+
+To run the API on your machine instead of in a container, set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` and `METRICS_HOST=0.0.0.0` in `.env` (the second lets the Prometheus container scrape it).
 
 ## Stop and reset
 
@@ -148,7 +162,7 @@ If MySQL or Valkey containers named `floci-aws-...` are left over, remove them w
 | `yarn start:api` | Run the API once (loads `.env`) |
 | `docker compose run --rm liquibase` | Apply the database migrations (manual, local only) |
 | `docker compose up -d --build api` | Build and run the API container |
-| `docker compose up -d prometheus grafana` | Metrics and dashboards (see Observability) |
+| `docker compose up -d adot prometheus grafana` | The observability stack (see Observability) |
 | `yarn build` | Build the API into `dist/` |
 | `yarn typecheck:datastore` | Typecheck the data layer |
 | `yarn db:studio` | Browse the database as the read-only user |

@@ -97,6 +97,18 @@ variable "cache_parameter_group_name" {
   default     = null
 }
 
+# ---- CloudWatch Logs ----
+variable "app_log_group_name" {
+  description = "CloudWatch log group the ADOT collector writes application logs to."
+  type        = string
+  default     = "/orderflow/api"
+}
+
+variable "app_log_retention_days" {
+  type    = number
+  default = 14
+}
+
 # ---- SQS ----
 variable "queue_names" {
   description = "Work queues. Each also gets a dead-letter queue named <name>-dlq."

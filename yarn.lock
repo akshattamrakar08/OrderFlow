@@ -2504,7 +2504,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/core@npm:3.2.0, @opentelemetry/core@npm:^3.0.0":
+"@opentelemetry/core@npm:3.2.0, @opentelemetry/core@npm:^3.0.0, @opentelemetry/core@npm:^3.2.0":
   version: 3.2.0
   resolution: "@opentelemetry/core@npm:3.2.0"
   dependencies:
@@ -2529,7 +2529,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/exporter-logs-otlp-http@npm:0.303.0":
+"@opentelemetry/exporter-logs-otlp-http@npm:0.303.0, @opentelemetry/exporter-logs-otlp-http@npm:^0.303.0":
   version: 0.303.0
   resolution: "@opentelemetry/exporter-logs-otlp-http@npm:0.303.0"
   dependencies:
@@ -2659,6 +2659,17 @@ __metadata:
   peerDependencies:
     "@opentelemetry/api": ^1.10.0
   checksum: 10c0/638b96e0871741bccbaeb47222e2ee721f510917a09b4be22946b2b26ba3df13e19e367efe9d4aea0dc8aab9eb3f049bf33978fdb197220500c2244241da655b
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/id-generator-aws-xray@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "@opentelemetry/id-generator-aws-xray@npm:3.0.1"
+  dependencies:
+    "@opentelemetry/sdk-trace": "npm:^3.0.0"
+  peerDependencies:
+    "@opentelemetry/api": ^1.10.0
+  checksum: 10c0/463bab3f4b510243f1a3ef1d0cc7a15db3a1bb4d8c963c014c0f40d44a46c796fb42004abf4dfbe8c95f1f747e0ef0e8cd46fd6d8cef8003a1c15612799e4ebd
   languageName: node
   linkType: hard
 
@@ -2806,6 +2817,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@opentelemetry/propagator-aws-xray@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@opentelemetry/propagator-aws-xray@npm:3.0.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.0.0 <1.11.0"
+  checksum: 10c0/c62285c6e8177fdf13bbdc451d5471780b9077be4bbbbf9f2b724a01939e91d046fdf68f3a9578c601518889c77a717deab5a8e412fa6886dcbaf779e933d6ce
+  languageName: node
+  linkType: hard
+
 "@opentelemetry/propagator-b3@npm:3.2.0":
   version: 3.2.0
   resolution: "@opentelemetry/propagator-b3@npm:3.2.0"
@@ -2849,7 +2869,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/sdk-logs@npm:3.2.0":
+"@opentelemetry/sdk-logs@npm:3.2.0, @opentelemetry/sdk-logs@npm:^3.2.0":
   version: 3.2.0
   resolution: "@opentelemetry/sdk-logs@npm:3.2.0"
   dependencies:
@@ -2908,7 +2928,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/sdk-trace@npm:3.2.0":
+"@opentelemetry/sdk-trace@npm:3.2.0, @opentelemetry/sdk-trace@npm:^3.0.0":
   version: 3.2.0
   resolution: "@opentelemetry/sdk-trace@npm:3.2.0"
   dependencies:
@@ -7516,8 +7536,11 @@ __metadata:
     "@nestjs/swagger": "npm:^12.2.0"
     "@nestjs/testing": "npm:^12.7.6"
     "@opentelemetry/api": "npm:^1.10.0"
+    "@opentelemetry/core": "npm:^3.2.0"
+    "@opentelemetry/exporter-logs-otlp-http": "npm:^0.303.0"
     "@opentelemetry/exporter-prometheus": "npm:^0.303.0"
     "@opentelemetry/exporter-trace-otlp-http": "npm:^0.303.0"
+    "@opentelemetry/id-generator-aws-xray": "npm:^3.0.1"
     "@opentelemetry/instrumentation-express": "npm:^0.75.0"
     "@opentelemetry/instrumentation-graphql": "npm:^0.75.0"
     "@opentelemetry/instrumentation-http": "npm:^0.303.0"
@@ -7525,7 +7548,9 @@ __metadata:
     "@opentelemetry/instrumentation-mysql2": "npm:^0.73.0"
     "@opentelemetry/instrumentation-nestjs-core": "npm:^0.74.0"
     "@opentelemetry/instrumentation-pino": "npm:^0.73.0"
+    "@opentelemetry/propagator-aws-xray": "npm:^3.0.0"
     "@opentelemetry/resources": "npm:^3.2.0"
+    "@opentelemetry/sdk-logs": "npm:^3.2.0"
     "@opentelemetry/sdk-node": "npm:^0.303.0"
     "@opentelemetry/semantic-conventions": "npm:^1.45.0"
     "@swc/core": "npm:^1.16.32"

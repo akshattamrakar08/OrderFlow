@@ -1,0 +1,28 @@
+apiVersion: 1
+
+# Traces (X-Ray) and logs (CloudWatch Logs). Locally both are served by Floci.
+# On AWS: remove `endpoint` and use authType `default` (the instance or task role).
+datasources:
+  - name: X-Ray
+    uid: xray
+    type: grafana-x-ray-datasource
+    access: proxy
+    jsonData:
+      authType: keys
+      defaultRegion: ${AWS_REGION}
+      endpoint: ${AWS_ENDPOINT_URL}
+    secureJsonData:
+      accessKey: ${AWS_ACCESS_KEY_ID}
+      secretKey: ${AWS_SECRET_ACCESS_KEY}
+
+  - name: CloudWatch
+    uid: cloudwatch
+    type: cloudwatch
+    access: proxy
+    jsonData:
+      authType: keys
+      defaultRegion: ${AWS_REGION}
+      endpoint: ${AWS_ENDPOINT_URL}
+    secureJsonData:
+      accessKey: ${AWS_ACCESS_KEY_ID}
+      secretKey: ${AWS_SECRET_ACCESS_KEY}

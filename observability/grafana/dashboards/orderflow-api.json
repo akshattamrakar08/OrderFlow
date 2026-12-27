@@ -2,7 +2,7 @@
   "uid": "orderflow-api",
   "title": "OrderFlow API",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "time": {
     "from": "now-30m",
@@ -202,6 +202,122 @@
           }
         }
       ]
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Application logs (CloudWatch Logs)",
+      "description": "Logs shipped by the ADOT collector. Each line carries traceId and spanId.",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "queryMode": "Logs",
+          "queryLanguage": "CWLI",
+          "region": "us-east-1",
+          "logGroups": [
+            {
+              "arn": "arn:aws:logs:us-east-1:000000000000:log-group:/orderflow/api:*",
+              "name": "/orderflow/api"
+            }
+          ],
+          "expression": "fields @timestamp, @message | sort @timestamp desc | limit 100",
+          "id": "",
+          "statsGroups": []
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "nodeGraph",
+      "title": "Service map (X-Ray)",
+      "description": "Services seen in traces over the selected time range.",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-x-ray-datasource",
+        "uid": "xray"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-x-ray-datasource",
+            "uid": "xray"
+          },
+          "queryType": "getServiceMap",
+          "query": "",
+          "region": "us-east-1",
+          "group": {
+            "GroupName": "Default"
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "traces",
+      "title": "Trace $traceId (X-Ray)",
+      "description": "Paste a traceId from an error response or a log line into the box at the top.",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 14
+      },
+      "datasource": {
+        "type": "grafana-x-ray-datasource",
+        "uid": "xray"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-x-ray-datasource",
+            "uid": "xray"
+          },
+          "queryType": "getTrace",
+          "query": "$traceId",
+          "region": "us-east-1"
+        }
+      ]
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "traceId",
+        "label": "Trace id",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  }
 }

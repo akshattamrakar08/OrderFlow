@@ -5,7 +5,7 @@
 #   docker compose up -d                   Floci only (the default)
 #   docker compose run --rm liquibase      apply the database migrations
 #   docker compose up -d --build api       the API container
-#   docker compose up -d prometheus grafana   metrics and dashboards (profile `observability`)
+#   docker compose up -d adot prometheus grafana   observability stack (profile `observability`)
 #
 # Containers reach MySQL and Valkey through the Floci container (hostname `floci`).
 # Each service receives only the variables it needs from .env, never the admin or
@@ -65,6 +65,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       METRICS_HOST: 0.0.0.0 # so Prometheus can scrape the container
       METRICS_PORT: "9464"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://adot:4318 # traces and logs go to the ADOT collector
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       CACHE_DRIVER: ${CACHE_DRIVER:-REDIS_PROTOCOL}
@@ -73,6 +74,29 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     stop_grace_period: 30s # longer than SHUTDOWN_TIMEOUT_MS
+    restart: unless-stopped
+
+  # Receives traces and logs from the apps (OTLP) and forwards them to X-Ray and CloudWatch Logs,
+  # which Floci provides locally.
+  adot:
+    profiles: ["observability"]
+    image: public.ecr.aws/aws-observability/aws-otel-collector:v0.51.0
+    container_name: orderflow-adot
+    command: ["--config=/etc/otel/config.yaml"]
+    depends_on:
+      floci:
+        condition: service_healthy
+    environment:
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
+      AWS_ENDPOINT_URL: http://floci:4566
+      LOG_GROUP_NAME: ${APP_LOG_GROUP_NAME:-/orderflow/api}
+      LOG_STREAM_NAME: orderflow-api
+    volumes:
+      - ./observability/adot/config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4318:4318" # OTLP/HTTP, for the API running on your machine
     restart: unless-stopped
 
   prometheus:
@@ -93,10 +117,16 @@ services:
     container_name: orderflow-grafana
     depends_on:
       - prometheus
+      - floci
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_SYNC: grafana-x-ray-datasource # downloaded from grafana.com when the container starts
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
+      AWS_ENDPOINT_URL: http://floci:4566
     ports:
       - "3001:3000"
     volumes:
