@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module';
 import { ConfigModule } from './config/config.module';
 import { CustomersModule } from './customers/customers.module';
 import { HealthModule } from './health/health.module';
+import { InventoryModule } from './inventory/inventory.module';
 import { LoggingModule } from './logging/logging.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { LoggingModule } from './logging/logging.module';
     UsersModule,
     AccessModule,
     CustomersModule,
+    InventoryModule,
     HealthModule,
   ],
   providers: [

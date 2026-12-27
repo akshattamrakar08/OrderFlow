@@ -1,0 +1,34 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()">
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+  <div class="field">
+    <label for="name">Name</label>
+    <input class="input" id="name" formControlName="name" autocomplete="off" />
+  </div>
+  <div class="field">
+    <label for="sku">SKU</label>
+    <input
+      class="input"
+      id="sku"
+      formControlName="sku"
+      autocomplete="off"
+      autocapitalize="characters"
+      placeholder="TSHIRT-BLK-M"
+    />
+    @if (form.controls.sku.touched && form.controls.sku.invalid) {
+      <span class="hint">Letters, digits, dot, dash and underscore only.</span>
+    }
+  </div>
+  <div class="field">
+    <label for="description">Description (optional)</label>
+    <textarea class="input area" id="description" rows="3" formControlName="description"></textarea>
+  </div>
+  <div class="field">
+    <label for="quantity">Quantity</label>
+    <app-stepper inputId="quantity" [min]="minQuantity" formControlName="quantity" />
+    @if (minQuantity > 0) {
+      <span class="hint">{{ minQuantity }} reserved for orders, so it cannot go lower.</span>
+    }
+  </div>
+</form>

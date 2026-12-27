@@ -30,7 +30,7 @@ const by = { createdBy: ACTOR_ID, updatedBy: ACTOR_ID };
 const MARKER_COGNITO_SUB = 'integration-test-identity';
 const MARKER_EMAIL = 'integration-test@example.com';
 const MARKER_PHONE = '+15550000001';
-const MARKER_PRODUCT_IDS = [987_000_001, 987_000_002, 987_000_003];
+const MARKER_SKUS = ['it-db-sku-1', 'it-db-sku-2', 'it-db-sku-3'];
 const MARKER_EVENT_ID = 987_654_321;
 
 function requiredEnv(name: string): string {
@@ -154,7 +154,7 @@ describe('MySQL datastore (integration)', () => {
       .delete(userIdentities)
       .where(like(userIdentities.cognitoSub, `${MARKER_COGNITO_SUB}%`));
     await db.delete(processedMessages).where(eq(processedMessages.eventId, MARKER_EVENT_ID));
-    await db.delete(inventory).where(inArray(inventory.productId, MARKER_PRODUCT_IDS));
+    await db.delete(inventory).where(inArray(inventory.sku, MARKER_SKUS));
   };
 
   beforeAll(() => {
@@ -301,12 +301,36 @@ describe('MySQL datastore (integration)', () => {
       expect(code).toBeDefined();
     });
 
-    it('allows one inventory row per product', async () => {
-      await db.insert(inventory).values({ ...by, productId: MARKER_PRODUCT_IDS[0], available: 1 });
-      const code = await failureCode(
-        db.insert(inventory).values({ ...by, productId: MARKER_PRODUCT_IDS[0], available: 1 }),
+    const stock = (sku: string, units: number) => ({
+      ...by,
+      sku,
+      name: 'Test item',
+      quantity: units,
+      available: units,
+    });
+
+    it('allows one live inventory row per SKU', async () => {
+      await db.insert(inventory).values(stock(MARKER_SKUS[0], 1));
+      expect(await failureCode(db.insert(inventory).values(stock(MARKER_SKUS[0], 1)))).toBe(
+        'ER_DUP_ENTRY',
       );
-      expect(code).toBe('ER_DUP_ENTRY');
+    });
+
+    it('lets a SKU be used again once its item is deleted', async () => {
+      await db
+        .update(inventory)
+        .set({ deletedAt: new Date(), deletedBy: by.createdBy })
+        .where(eq(inventory.sku, MARKER_SKUS[0]));
+      await db.insert(inventory).values(stock(MARKER_SKUS[0], 2));
+      const rows = await db.select().from(inventory).where(eq(inventory.sku, MARKER_SKUS[0]));
+      expect(rows).toHaveLength(2);
+    });
+
+    it('keeps quantity equal to available plus reserved', async () => {
+      const code = await failureCode(
+        db.insert(inventory).values({ ...stock(MARKER_SKUS[2], 5), quantity: 6 }),
+      );
+      expect(code).toBe('ER_CHECK_CONSTRAINT_VIOLATED');
     });
   });
 
@@ -755,32 +779,34 @@ describe('MySQL datastore (integration)', () => {
   });
 
   describe('inventory reservation under concurrency', () => {
-    const reserveOne = async (productId: number): Promise<boolean> => {
+    const reserveOne = async (sku: string): Promise<boolean> => {
       const [result] = await db
         .update(inventory)
         .set({
           available: sql`${inventory.available} - 1`,
           reserved: sql`${inventory.reserved} + 1`,
         })
-        .where(and(eq(inventory.productId, productId), gte(inventory.available, 1)));
+        .where(and(eq(inventory.sku, sku), gte(inventory.available, 1)));
       return result.affectedRows === 1;
     };
 
     it('lets exactly one of many buyers take the last item', async () => {
-      const productId = MARKER_PRODUCT_IDS[1];
-      await db.insert(inventory).values({ ...by, productId, available: 1 });
-      const outcomes = await Promise.all(Array.from({ length: 20 }, () => reserveOne(productId)));
+      const sku = MARKER_SKUS[1];
+      await db
+        .insert(inventory)
+        .values({ ...by, sku, name: 'Last one', quantity: 1, available: 1 });
+      const outcomes = await Promise.all(Array.from({ length: 20 }, () => reserveOne(sku)));
       expect(outcomes.filter(Boolean)).toHaveLength(1);
-      const [row] = await db.select().from(inventory).where(eq(inventory.productId, productId));
+      const [row] = await db.select().from(inventory).where(eq(inventory.sku, sku));
       expect(row).toMatchObject({ available: 0, reserved: 1 });
     });
 
     it('never reserves more than the stock, whatever the demand', async () => {
-      const productId = MARKER_PRODUCT_IDS[2];
-      await db.insert(inventory).values({ ...by, productId, available: 5 });
-      const outcomes = await Promise.all(Array.from({ length: 30 }, () => reserveOne(productId)));
+      const sku = MARKER_SKUS[2];
+      await db.insert(inventory).values({ ...by, sku, name: 'Five', quantity: 5, available: 5 });
+      const outcomes = await Promise.all(Array.from({ length: 30 }, () => reserveOne(sku)));
       expect(outcomes.filter(Boolean)).toHaveLength(5);
-      const [row] = await db.select().from(inventory).where(eq(inventory.productId, productId));
+      const [row] = await db.select().from(inventory).where(eq(inventory.sku, sku));
       expect(row).toMatchObject({ available: 0, reserved: 5 });
     });
   });

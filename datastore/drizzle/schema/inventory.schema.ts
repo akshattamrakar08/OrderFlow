@@ -1,18 +1,27 @@
-import { bigint, int, mysqlTable, uniqueIndex } from 'drizzle-orm/mysql-core';
-import { auditColumns, auditConstraints } from './audit-columns';
+import { bigint, check, int, mysqlTable, uniqueIndex, varchar } from 'drizzle-orm/mysql-core';
+import { sql } from 'drizzle-orm';
+import { auditColumns, auditConstraints, liveColumn } from './audit-columns';
 import { userIdentities } from './user-identities.schema';
 
 export const inventory = mysqlTable(
   'inventory',
   {
     id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
-    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+    sku: varchar('sku', { length: 64 }).notNull(),
+    name: varchar('name', { length: 200 }).notNull(),
+    description: varchar('description', { length: 1000 }),
+    quantity: int('quantity', { unsigned: true }).notNull().default(0),
     available: int('available', { unsigned: true }).notNull().default(0),
     reserved: int('reserved', { unsigned: true }).notNull().default(0),
     ...auditColumns(),
+    isLive: liveColumn(),
   },
   (table) => [
     ...auditConstraints('inventory', table, userIdentities.id),
-    uniqueIndex('uq_inventory_product_id').on(table.productId),
+    uniqueIndex('uq_inventory_sku').on(table.sku, table.isLive),
+    check(
+      'chk_inventory_quantity',
+      sql`${table.quantity} = ${table.available} + ${table.reserved}`,
+    ),
   ],
 );

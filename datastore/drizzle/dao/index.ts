@@ -4,6 +4,7 @@ import type { DrizzleDatabase } from '../utils/transaction.util';
 import { AddressAssociationsDrizzleDao } from './address-associations.dao';
 import { AddressesDrizzleDao } from './addresses.dao';
 import { CustomersDrizzleDao } from './customers.dao';
+import { InventoryDrizzleDao } from './inventory.dao';
 import { SystemUsersDrizzleDao } from './system-users.dao';
 import { UserIdentitiesDrizzleDao } from './user-identities.dao';
 import { UserIdentityAssociationsDrizzleDao } from './user-identity-associations.dao';
@@ -16,5 +17,6 @@ export function createDataAccess(db: DrizzleDatabase, logger: DatabaseLogger): D
     systemUsers: new SystemUsersDrizzleDao(db, logger),
     addresses: new AddressesDrizzleDao(db, logger),
     addressAssociations: new AddressAssociationsDrizzleDao(db, logger),
+    inventory: new InventoryDrizzleDao(db, logger),
   };
 }
