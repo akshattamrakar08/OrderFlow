@@ -24,7 +24,6 @@ import { userIdentities } from '../schema/user-identities.schema';
 import { userIdentityAssociations } from '../schema/user-identity-associations.schema';
 import { executorFor } from '../utils/transaction.util';
 
-// The MIGRATION system user: the first identity, which every audit column can point at.
 const ACTOR_ID = 80_000_000_000_000;
 const by = { createdBy: ACTOR_ID, updatedBy: ACTOR_ID };
 
@@ -117,7 +116,6 @@ describe('MySQL datastore (integration)', () => {
       .where(inArray(orders.userIdentityId, markerIdentities));
     await db.delete(orderItems).where(inArray(orderItems.orderId, markerOrders));
     await db.delete(orders).where(inArray(orders.userIdentityId, markerIdentities));
-    // Read the ids first: the associations that find them are deleted next.
     const customerIds = (await markerCustomers).map((row) => row.id);
     if (customerIds.length > 0) {
       const links = await db

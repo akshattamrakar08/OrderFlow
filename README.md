@@ -11,7 +11,8 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 | `apps/api` with `/health` and `/health/ready` (checks MySQL and Valkey) | Working |
 | MySQL schema (13 tables: identities, system users, customers, addresses, Liquibase) and Drizzle schema | Working |
 | Terraform for MySQL, Valkey, SQS + DLQs on Floci | Working |
-| Order endpoints, outbox publisher, workers, workflow, DAOs | Not built yet |
+| DAOs for identities, customers, addresses and system users | Working |
+| Order endpoints, outbox publisher, workers, workflow, order DAOs | Not built yet |
 | OpenTelemetry, Prometheus, Grafana, CI, tests | Working |
 | Customer lifecycle (Cognito identity, register, update, delete) | In progress: schema done |
 

@@ -1,6 +1,9 @@
 import { drizzle, MySql2Database } from 'drizzle-orm/mysql2';
 import { createPool, Pool } from 'mysql2/promise';
+import { createDataAccess } from './dao';
+import type { DataAccess } from './interfaces/dao.interface';
 import type { DatabaseConnection, DatabaseOptions } from './interfaces/database.interface';
+import { type DatabaseLogger, NO_LOGGER } from './interfaces/database-logger.interface';
 import * as schema from './schema';
 import type { Transaction } from './types/transaction.type';
 import { asTransaction, DrizzleDatabase } from './utils/transaction.util';
@@ -9,10 +12,15 @@ const DEFAULT_POOL_SIZE = 10;
 
 /** Drizzle-backed implementation. Internal: DAOs in this folder use `db`; apps never see it. */
 export class DrizzleDatabaseConnection implements DatabaseConnection {
+  readonly dao: DataAccess;
+
   constructor(
     readonly db: DrizzleDatabase,
     private readonly pool: Pool,
-  ) {}
+    logger: DatabaseLogger,
+  ) {
+    this.dao = createDataAccess(db, logger);
+  }
 
   async ping(): Promise<void> {
     await this.pool.query('select 1');
@@ -41,5 +49,5 @@ export function createDatabase(options: DatabaseOptions): DatabaseConnection {
     connectionLimit: options.poolSize ?? DEFAULT_POOL_SIZE,
   });
   const db: MySql2Database<typeof schema> = drizzle(pool, { schema, mode: 'default' });
-  return new DrizzleDatabaseConnection(db, pool);
+  return new DrizzleDatabaseConnection(db, pool, options.logger ?? NO_LOGGER);
 }

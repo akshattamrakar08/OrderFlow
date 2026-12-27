@@ -4,7 +4,6 @@ import { enumValues } from '../utils/enum-values.util';
 import { auditColumns, auditConstraints } from './audit-columns';
 import { userIdentities } from './user-identities.schema';
 
-/** Details that exist only for customers. Who the person is, and their locale, currency and time zone, is in `user_identities`. */
 export const customers = mysqlTable(
   'customers',
   {

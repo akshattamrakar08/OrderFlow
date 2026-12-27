@@ -4,7 +4,6 @@ import { enumValues } from '../utils/enum-values.util';
 import { auditColumns, auditConstraints } from './audit-columns';
 import { userIdentities } from './user-identities.schema';
 
-/** One row per part of the system that changes data. Its identity is the row's `user_identities` twin. */
 export const systemUsers = mysqlTable(
   'system_users',
   {
