@@ -12,9 +12,9 @@ import { DomainError, ERROR_CODE } from '@utility/errors';
 | `@utility/bigint` | `@BigIntString()` for REST DTOs and the `BigIntScalar` for GraphQL. BIGINT values are numbers inside the app and strings on the wire. Also `parseBigIntString` and `isBigIntNumber`. |
 | `@utility/errors` | `DomainError`, the `ERROR_CODE` enum and `ERROR_HTTP_STATUS` (how each code maps to an HTTP status). Services throw `DomainError`. |
 | `@utility/http` | `AllExceptionsFilter` (one error shape for every failure, with the trace id, never leaking internals) and `ErrorResponseDto`. |
-| `@utility/shutdown` | `setupGracefulShutdown(app, { timeoutMs })`: closes on SIGTERM/SIGINT, drains, hard timeout. |
+| `@utility/shutdown` | `setupGracefulShutdown(app, { timeoutMs, afterClose })`: on SIGTERM/SIGINT it closes the app (drains requests, runs the destroy and shutdown hooks), then runs `afterClose` (flush telemetry), then exits 0. A hard timeout exits 1. It owns the signals, so do not also call `enableShutdownHooks()`. |
 | `@utility/logging` | `LOG_LEVEL` and `buildPinoHttpOptions(...)`: JSON logs with secrets redacted. |
-| `@utility/telemetry` | `startTelemetry(options)`, `shutdownTelemetry()` and `TelemetryModule`: OpenTelemetry traces and logs (OTLP to the ADOT collector, X-Ray trace ids) and Prometheus metrics. |
+| `@utility/telemetry` | `startTelemetry(options)` and `shutdownTelemetry()` (sends what is still buffered, then stops; pass it as `afterClose`): OpenTelemetry traces and logs (OTLP to the ADOT collector, X-Ray trace ids) and Prometheus metrics. |
 
 ## Rules
 
@@ -32,4 +32,4 @@ import { DomainError, ERROR_CODE } from '@utility/errors';
 
 ## Using it from an app
 
-`apps/api` shows the wiring: `src/telemetry/bootstrap.ts` calls `startTelemetry(...)` first, `main.ts` calls `setupGracefulShutdown(...)`, `app.module.ts` registers `AllExceptionsFilter`, and the logging module builds its Pino options with `buildPinoHttpOptions`.
+`apps/api` shows the wiring: `src/telemetry/bootstrap.ts` calls `startTelemetry(...)` first, `main.ts` calls `setupGracefulShutdown(...)` with `afterClose: shutdownTelemetry`, `app.module.ts` registers `AllExceptionsFilter`, and the logging module builds its Pino options with `buildPinoHttpOptions`.

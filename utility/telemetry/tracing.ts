@@ -67,7 +67,11 @@ export function startTelemetry(telemetry: TelemetryOptions): void {
   sdk.start();
 }
 
-/** Flushes pending telemetry and stops the metrics endpoint. Call last during shutdown. */
+/**
+ * Sends everything still buffered (spans, log records) to the collector, then stops telemetry and
+ * the metrics endpoint. Call it last, after the app has closed: pass it as `afterClose` to
+ * `setupGracefulShutdown`.
+ */
 export async function shutdownTelemetry(): Promise<void> {
   await sdk?.shutdown();
 }

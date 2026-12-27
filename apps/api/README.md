@@ -112,7 +112,7 @@ The app code only knows these variables, not whether the services are on Floci o
 
 ## Graceful shutdown
 
-On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional drain delay the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, then exits (exit code 143 for SIGTERM when run directly, 0 in a container, is expected). If draining exceeds `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
+On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional drain delay the API stops accepting connections, lets in-flight requests finish, closes the MySQL pool and the Valkey connection, and only then flushes the buffered traces and logs to the collector and exits with code 0. Flushing last means the shutdown's own spans and log lines are sent too. If any step takes longer than `SHUTDOWN_TIMEOUT_MS` it exits with code 1. SIGKILL cannot be handled.
 
 ## Tests
 
