@@ -3,4 +3,7 @@ export enum CUSTOMER_ROUTE {
   REGISTER = 'register',
   CONFIRM = 'confirm',
   ME = 'me',
+  ADDRESSES = 'addresses',
+  UPDATE = 'update',
+  DELETE = 'delete',
 }

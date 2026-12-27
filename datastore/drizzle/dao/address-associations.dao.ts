@@ -103,6 +103,17 @@ export class AddressAssociationsDrizzleDao extends BaseDao implements AddressAss
     );
   }
 
+  getByAddressId(addressId: number, transaction?: Transaction): Promise<AddressAssociationRow[]> {
+    return this.run('getByAddressId', { addressId }, transaction, () =>
+      this.executor(transaction)
+        .select()
+        .from(addressAssociations)
+        .where(
+          and(eq(addressAssociations.addressId, addressId), isNull(addressAssociations.deletedAt)),
+        ),
+    );
+  }
+
   private async getLive(
     where: SQL | undefined,
     transaction?: Transaction,

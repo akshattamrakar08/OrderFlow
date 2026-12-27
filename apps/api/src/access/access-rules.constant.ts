@@ -36,7 +36,7 @@ export const DEFAULT_ACCESS_RULES: AccessRule[] = [
   },
   {
     path: route(CUSTOMER_ROUTE.BASE, CUSTOMER_ROUTE.ME),
-    match: ROUTE_MATCH.EXACT,
+    match: ROUTE_MATCH.PREFIX,
     mode: ACCESS_MODE.AUTHENTICATED,
     personas: [BEHAVIOUR_TYPE.CUSTOMER],
   },

@@ -1,0 +1,3 @@
+export enum ADDRESS_LIMIT {
+  MAX_PER_RESOURCE = 20,
+}

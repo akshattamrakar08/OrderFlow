@@ -312,7 +312,7 @@ describe('Customer lifecycle over HTTP', () => {
 
     it('rejects fields a customer may not change, such as email, status and id', async () => {
       const response = await request(server)
-        .patch('/customers/me')
+        .post('/customers/me/update')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'access-jwt'))
         .send({ email: 'other@example.com', status: 'ACTIVE', id: '1' })
         .expect(400);
@@ -325,7 +325,7 @@ describe('Customer lifecycle over HTTP', () => {
     it('updates the signed-in customer only, and answers with only status true', async () => {
       customers.update.mockResolvedValue(undefined);
       await request(server)
-        .patch('/customers/me')
+        .post('/customers/me/update')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'access-jwt'))
         .send({ fullName: 'Ada King' })
         .expect(200, { status: true });
@@ -335,7 +335,7 @@ describe('Customer lifecycle over HTTP', () => {
     it('deletes the signed-in customer, answers with only status true and clears the cookies', async () => {
       customers.delete.mockResolvedValue(undefined);
       const response = await request(server)
-        .delete('/customers/me')
+        .post('/customers/me/delete')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'access-jwt'))
         .expect(200, { status: true });
       expect(customers.delete).toHaveBeenCalledWith(SESSION);

@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Patch,
-  Post,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -46,7 +36,7 @@ export class CustomersController {
   ) {}
 
   @Post(CUSTOMER_ROUTE.REGISTER)
-  @ApiOperation({ summary: 'Register a customer with an email or a phone number' })
+  @ApiOperation({ summary: 'Onboard a customer with an email or a phone number' })
   @ApiCreatedResponse({ type: AddResponseDto })
   async register(@Body() body: RegisterCustomerRequestDto): Promise<AddResponseDto> {
     return added(await this.customersService.register(body));
@@ -68,7 +58,8 @@ export class CustomersController {
     return this.customersService.get(customer);
   }
 
-  @Patch(CUSTOMER_ROUTE.ME)
+  @Post(`${CUSTOMER_ROUTE.ME}/${CUSTOMER_ROUTE.UPDATE}`)
+  @HttpCode(HttpStatus.OK)
   @ApiCookieAuth(COOKIE_NAME.ACCESS_TOKEN)
   @ApiOperation({ summary: "Change the signed-in customer's details" })
   @ApiOkResponse({ type: UpdateResponseDto })
@@ -80,7 +71,8 @@ export class CustomersController {
     return updated();
   }
 
-  @Delete(CUSTOMER_ROUTE.ME)
+  @Post(`${CUSTOMER_ROUTE.ME}/${CUSTOMER_ROUTE.DELETE}`)
+  @HttpCode(HttpStatus.OK)
   @ApiCookieAuth(COOKIE_NAME.ACCESS_TOKEN)
   @ApiOperation({ summary: 'Delete the signed-in customer (a soft delete) and sign out' })
   @ApiOkResponse({ type: DeleteResponseDto })

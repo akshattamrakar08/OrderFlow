@@ -61,7 +61,7 @@ describe('findAccessRule', () => {
     expect(modeOf('GET', '/healthy')).toBe(ACCESS_MODE.AUTHENTICATED);
     expect(modeOf('GET', '/documents')).toBe(ACCESS_MODE.AUTHENTICATED);
     expect(modeOf('POST', '/authentic')).toBe(ACCESS_MODE.AUTHENTICATED);
-    expect(modeOf('GET', '/customers/me/anything')).toBe(ACCESS_MODE.AUTHENTICATED);
+    expect(modeOf('GET', '/customers/mess')).toBe(ACCESS_MODE.AUTHENTICATED);
   });
 
   it('matches the way the router does: ignoring case, a trailing slash and doubled slashes', () => {
