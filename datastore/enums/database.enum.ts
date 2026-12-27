@@ -63,9 +63,15 @@ export enum USER_IDENTITY_STATUS {
   DISABLED = 'DISABLED',
 }
 
-export enum RESOURCE_TYPE {
+/** What kind of user an identity is. Each one has its own profile table: `customers`, `system_users`. */
+export enum BEHAVIOUR_TYPE {
   CUSTOMER = 'CUSTOMER',
-  SYSTEM_USER = 'SYSTEM_USER',
+  SYSTEM = 'SYSTEM',
+}
+
+/** What can own an address. Add a value, here and in the column, for each new kind of user. */
+export enum ADDRESS_RESOURCE_TYPE {
+  CUSTOMER = 'CUSTOMER',
 }
 
 export enum CUSTOMER_STATUS {

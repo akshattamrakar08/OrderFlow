@@ -9,20 +9,24 @@ import {
   tinyint,
   uniqueIndex,
 } from 'drizzle-orm/mysql-core';
-import { ADDRESS_TYPE } from '../../enums/database.enum';
+import { ADDRESS_RESOURCE_TYPE, ADDRESS_TYPE } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
 import { addresses } from './addresses.schema';
 import { auditColumns, auditConstraints, liveColumn } from './audit-columns';
-import { customers } from './customers.schema';
 import { userIdentities } from './user-identities.schema';
 
-/** Maps a customer to an address, as shipping or billing, and marks the default of each type. */
-export const customerAddressAssociations = mysqlTable(
-  'customer_address_associations',
+/**
+ * Maps any kind of resource (a customer today, other kinds of user later) to an address, as
+ * shipping or billing, and marks the default of each type. `resourceId` points at the table that
+ * `resourceType` names, so the service checks it; it is not a foreign key.
+ */
+export const addressAssociations = mysqlTable(
+  'address_associations',
   {
     id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
-    customerId: bigint('customer_id', { mode: 'number', unsigned: true }).notNull(),
     addressId: bigint('address_id', { mode: 'number', unsigned: true }).notNull(),
+    resourceType: mysqlEnum('resource_type', enumValues(ADDRESS_RESOURCE_TYPE)).notNull(),
+    resourceId: bigint('resource_id', { mode: 'number', unsigned: true }).notNull(),
     addressType: mysqlEnum('address_type', enumValues(ADDRESS_TYPE)).notNull(),
     isDefault: boolean('is_default').notNull().default(false),
     ...auditColumns(),
@@ -33,26 +37,23 @@ export const customerAddressAssociations = mysqlTable(
     ),
   },
   (table) => [
-    ...auditConstraints('customer_address_associations', table, userIdentities.id),
-    uniqueIndex('uq_customer_address_associations_link').on(
-      table.customerId,
+    ...auditConstraints('address_associations', table, userIdentities.id),
+    uniqueIndex('uq_address_associations_link').on(
+      table.resourceType,
+      table.resourceId,
       table.addressId,
       table.addressType,
       table.isLive,
     ),
-    uniqueIndex('uq_customer_address_associations_default').on(
-      table.customerId,
+    uniqueIndex('uq_address_associations_default').on(
+      table.resourceType,
+      table.resourceId,
       table.addressType,
       table.defaultKey,
     ),
-    index('idx_customer_address_associations_address_id').on(table.addressId),
+    index('idx_address_associations_address_id').on(table.addressId),
     foreignKey({
-      name: 'fk_customer_address_associations_customer_id',
-      columns: [table.customerId],
-      foreignColumns: [customers.id],
-    }),
-    foreignKey({
-      name: 'fk_customer_address_associations_address_id',
+      name: 'fk_address_associations_address_id',
       columns: [table.addressId],
       foreignColumns: [addresses.id],
     }),

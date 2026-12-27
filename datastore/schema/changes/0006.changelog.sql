@@ -4,7 +4,7 @@
 CREATE TABLE user_identity_associations (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_identity_id BIGINT UNSIGNED NOT NULL,
-  resource_type    ENUM('CUSTOMER', 'SYSTEM_USER') NOT NULL,
+  resource_type    ENUM('CUSTOMER', 'SYSTEM') NOT NULL COMMENT 'behaviour type: what kind of user the identity is',
   resource_id      BIGINT UNSIGNED NOT NULL COMMENT 'id in the table that resource_type names; checked by the service, not a foreign key',
   created_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   created_by   BIGINT UNSIGNED NOT NULL,

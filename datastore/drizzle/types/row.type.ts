@@ -1,5 +1,5 @@
+import type { addressAssociations } from '../schema/address-associations.schema';
 import type { addresses } from '../schema/addresses.schema';
-import type { customerAddressAssociations } from '../schema/customer-address-associations.schema';
 import type { customers } from '../schema/customers.schema';
 import type { inventory } from '../schema/inventory.schema';
 import type { orderItems } from '../schema/order-items.schema';
@@ -51,5 +51,5 @@ export type NewSystemUserRow = typeof systemUsers.$inferInsert;
 export type AddressRow = typeof addresses.$inferSelect;
 export type NewAddressRow = typeof addresses.$inferInsert;
 
-export type CustomerAddressAssociationRow = typeof customerAddressAssociations.$inferSelect;
-export type NewCustomerAddressAssociationRow = typeof customerAddressAssociations.$inferInsert;
+export type AddressAssociationRow = typeof addressAssociations.$inferSelect;
+export type NewAddressAssociationRow = typeof addressAssociations.$inferInsert;

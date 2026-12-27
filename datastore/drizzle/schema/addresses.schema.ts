@@ -2,7 +2,7 @@ import { bigint, char, mysqlTable, varchar } from 'drizzle-orm/mysql-core';
 import { auditColumns, auditConstraints } from './audit-columns';
 import { userIdentities } from './user-identities.schema';
 
-/** A postal address. Who uses it is decided by a mapping table such as `customer_address_associations`. */
+/** A postal address. Who uses it is decided by `address_associations`. */
 export const addresses = mysqlTable(
   'addresses',
   {
