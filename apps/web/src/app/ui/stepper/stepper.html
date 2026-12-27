@@ -1,0 +1,30 @@
+<div class="stepper">
+  <button
+    appButton
+    variant="ghost"
+    aria-label="Decrease"
+    [disabled]="disabled() || value() <= min()"
+    (click)="step(-1)"
+  >
+    <app-icon name="minus" />
+  </button>
+  <input
+    class="input"
+    type="text"
+    inputmode="numeric"
+    [id]="inputId()"
+    [value]="value()"
+    [disabled]="disabled()"
+    (change)="typed($event)"
+    (blur)="onTouched()"
+  />
+  <button
+    appButton
+    variant="ghost"
+    aria-label="Increase"
+    [disabled]="disabled() || value() >= max()"
+    (click)="step(1)"
+  >
+    <app-icon name="plus" />
+  </button>
+</div>

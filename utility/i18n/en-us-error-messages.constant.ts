@@ -50,6 +50,12 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
     'This request key was already used for a different order.',
 
   [ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK]: 'There is not enough stock for this item.',
+  [ERROR_CODE.INVENTORY_NOT_FOUND]: 'We could not find this item.',
+  [ERROR_CODE.INVENTORY_SKU_TAKEN]: 'An item with this SKU already exists.',
+  [ERROR_CODE.INVENTORY_QUANTITY_BELOW_RESERVED]:
+    'The quantity cannot be lower than the units already reserved for orders.',
+  [ERROR_CODE.INVENTORY_HAS_RESERVED_STOCK]:
+    'This item has units reserved for orders and cannot be removed yet.',
 
   [ERROR_CODE.PAYMENT_FAILED]: 'The payment could not be completed.',
 };

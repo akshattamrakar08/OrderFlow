@@ -89,3 +89,30 @@ export interface ApiErrorBody {
   details?: { field?: string; message: string }[];
   traceId?: string;
 }
+
+export interface InventoryItem {
+  id: string;
+  sku: string;
+  name: string;
+  description: string | null;
+  quantity: number;
+  available: number;
+  reserved: number;
+  createdAt: string;
+}
+
+export interface InventoryPage {
+  items: InventoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type UpdateInventoryInput = Partial<AddInventoryInput>;
+
+export interface AddInventoryInput {
+  sku: string;
+  name: string;
+  description?: string;
+  quantity: number;
+}

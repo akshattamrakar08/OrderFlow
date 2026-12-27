@@ -103,6 +103,24 @@ export const ICONS = {
       d: 'M12 5v14',
     },
   ],
+  minus: [
+    {
+      t: 'path',
+      d: 'M5 12h14',
+    },
+  ],
+  search: [
+    {
+      t: 'path',
+      d: 'm21 21-4.34-4.34',
+    },
+    {
+      t: 'circle',
+      cx: '11',
+      cy: '11',
+      r: '8',
+    },
+  ],
   'square-pen': [
     {
       t: 'path',

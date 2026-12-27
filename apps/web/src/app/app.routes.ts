@@ -10,7 +10,6 @@ const comingSoon = [
     description: 'Place and follow orders.',
     icon: 'shopping-bag',
   },
-  { path: 'inventory', title: 'Inventory', description: 'Stock levels.', icon: 'package' },
   {
     path: 'payments',
     title: 'Payments',
@@ -45,6 +44,20 @@ export const routes: Routes = [
         path: 'addresses',
         title: 'Addresses · OrderFlow',
         loadComponent: () => import('./pages/addresses/addresses').then((m) => m.Addresses),
+      },
+      {
+        path: 'inventory',
+        title: 'Inventory · OrderFlow',
+        loadComponent: () =>
+          import('./pages/inventory/inventory-list/inventory-list').then((m) => m.InventoryList),
+      },
+      {
+        path: 'inventory/:id',
+        title: 'Item · OrderFlow',
+        loadComponent: () =>
+          import('./pages/inventory/inventory-detail/inventory-detail').then(
+            (m) => m.InventoryDetail,
+          ),
       },
       ...comingSoon,
     ],

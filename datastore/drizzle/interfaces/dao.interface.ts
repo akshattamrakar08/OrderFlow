@@ -9,9 +9,11 @@ import type {
   AddressRow,
   Changes,
   CustomerRow,
+  InventoryRow,
   NewAddressAssociationRow,
   NewAddressRow,
   NewCustomerRow,
+  NewInventoryRow,
   NewUserIdentityAssociationRow,
   NewUserIdentityRow,
   SystemUserRow,
@@ -117,6 +119,32 @@ export interface AddressAssociationsDao {
   delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
 }
 
+export type InventoryDetailsChanges = Partial<
+  Pick<NewInventoryRow, 'sku' | 'name' | 'description'>
+>;
+
+export interface InventoryDao {
+  add(row: NewInventoryRow, transaction?: Transaction): Promise<InventoryRow>;
+  getById(id: number, transaction?: Transaction): Promise<InventoryRow | undefined>;
+  getBySku(sku: string, transaction?: Transaction): Promise<InventoryRow | undefined>;
+  getAll(limit: number, offset: number, transaction?: Transaction): Promise<InventoryRow[]>;
+  count(transaction?: Transaction): Promise<number>;
+  update(
+    id: number,
+    changes: InventoryDetailsChanges,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<InventoryRow | undefined>;
+  /** Sets the quantity and the available units in one statement; false if it would go below reserved. */
+  updateQuantity(
+    id: number,
+    quantity: number,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean>;
+  delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
+}
+
 export interface DataAccess {
   readonly userIdentities: UserIdentitiesDao;
   readonly customers: CustomersDao;
@@ -124,4 +152,5 @@ export interface DataAccess {
   readonly systemUsers: SystemUsersDao;
   readonly addresses: AddressesDao;
   readonly addressAssociations: AddressAssociationsDao;
+  readonly inventory: InventoryDao;
 }

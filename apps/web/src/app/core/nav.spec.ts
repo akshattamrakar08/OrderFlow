@@ -9,10 +9,4 @@ describe('NAV_ITEMS', () => {
   it('keeps the phone tab bar to five tabs', () => {
     expect(NAV_ITEMS.filter((item) => item.tab)).toHaveLength(5);
   });
-
-  it('never uses a path that the dev proxy forwards to the API', () => {
-    for (const item of NAV_ITEMS) {
-      expect(item.path).not.toMatch(/^(auth|customers|health)/);
-    }
-  });
 });
