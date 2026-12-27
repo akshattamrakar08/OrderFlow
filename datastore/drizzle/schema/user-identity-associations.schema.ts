@@ -1,5 +1,5 @@
 import { bigint, foreignKey, mysqlEnum, mysqlTable, uniqueIndex } from 'drizzle-orm/mysql-core';
-import { RESOURCE_TYPE } from '../../enums/database.enum';
+import { BEHAVIOUR_TYPE } from '../../enums/database.enum';
 import { enumValues } from '../utils/enum-values.util';
 import { userIdentities } from './user-identities.schema';
 import { auditColumns, auditConstraints, liveColumn } from './audit-columns';
@@ -10,7 +10,7 @@ export const userIdentityAssociations = mysqlTable(
   {
     id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
     userIdentityId: bigint('user_identity_id', { mode: 'number', unsigned: true }).notNull(),
-    resourceType: mysqlEnum('resource_type', enumValues(RESOURCE_TYPE)).notNull(),
+    resourceType: mysqlEnum('resource_type', enumValues(BEHAVIOUR_TYPE)).notNull(),
     resourceId: bigint('resource_id', { mode: 'number', unsigned: true }).notNull(),
     ...auditColumns(),
     isLive: liveColumn(),

@@ -1,6 +1,6 @@
+export * from './address-associations.schema';
 export * from './addresses.schema';
 export * from './audit-columns';
-export * from './customer-address-associations.schema';
 export * from './customers.schema';
 export * from './inventory.schema';
 export * from './order-items.schema';

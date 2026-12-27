@@ -3,16 +3,17 @@
 import { and, eq, gte, inArray, like, sql } from 'drizzle-orm';
 import { createDatabase, DrizzleDatabaseConnection } from '../client';
 import {
+  ADDRESS_RESOURCE_TYPE,
   ADDRESS_TYPE,
+  BEHAVIOUR_TYPE,
   CONSUMER,
   CUSTOMER_STATUS,
   ORDER_STATUS,
-  RESOURCE_TYPE,
   SYSTEM_COMPONENT,
   USER_IDENTITY_STATUS,
 } from '../../enums/database.enum';
+import { addressAssociations } from '../schema/address-associations.schema';
 import { addresses } from '../schema/addresses.schema';
-import { customerAddressAssociations } from '../schema/customer-address-associations.schema';
 import { customers } from '../schema/customers.schema';
 import { inventory } from '../schema/inventory.schema';
 import { orderItems } from '../schema/order-items.schema';
@@ -85,7 +86,7 @@ describe('MySQL datastore (integration)', () => {
     await db.insert(userIdentityAssociations).values({
       ...by,
       userIdentityId: identityId,
-      resourceType: RESOURCE_TYPE.CUSTOMER,
+      resourceType: BEHAVIOUR_TYPE.CUSTOMER,
       resourceId: customer.insertId,
     });
     return { identityId, customerId: customer.insertId };
@@ -106,7 +107,7 @@ describe('MySQL datastore (integration)', () => {
       .from(userIdentityAssociations)
       .where(
         and(
-          eq(userIdentityAssociations.resourceType, RESOURCE_TYPE.CUSTOMER),
+          eq(userIdentityAssociations.resourceType, BEHAVIOUR_TYPE.CUSTOMER),
           inArray(userIdentityAssociations.userIdentityId, markerIdentities),
         ),
       );
@@ -120,12 +121,22 @@ describe('MySQL datastore (integration)', () => {
     const customerIds = (await markerCustomers).map((row) => row.id);
     if (customerIds.length > 0) {
       const links = await db
-        .select({ addressId: customerAddressAssociations.addressId })
-        .from(customerAddressAssociations)
-        .where(inArray(customerAddressAssociations.customerId, customerIds));
+        .select({ addressId: addressAssociations.addressId })
+        .from(addressAssociations)
+        .where(
+          and(
+            eq(addressAssociations.resourceType, ADDRESS_RESOURCE_TYPE.CUSTOMER),
+            inArray(addressAssociations.resourceId, customerIds),
+          ),
+        );
       await db
-        .delete(customerAddressAssociations)
-        .where(inArray(customerAddressAssociations.customerId, customerIds));
+        .delete(addressAssociations)
+        .where(
+          and(
+            eq(addressAssociations.resourceType, ADDRESS_RESOURCE_TYPE.CUSTOMER),
+            inArray(addressAssociations.resourceId, customerIds),
+          ),
+        );
       if (links.length > 0) {
         await db.delete(addresses).where(
           inArray(
@@ -177,7 +188,7 @@ describe('MySQL datastore (integration)', () => {
     const [rows] = await db.execute<{ table_name: string; auto_increment: string }[] & never>(
       sql`select table_name, auto_increment from information_schema.tables
           where table_schema = database() and table_name in
-          ('orders','order_items','inventory','payments','outbox_events','processed_messages','workflow_instances','user_identities','customers','user_identity_associations','system_users','addresses','customer_address_associations')`,
+          ('orders','order_items','inventory','payments','outbox_events','processed_messages','workflow_instances','user_identities','customers','user_identity_associations','system_users','addresses','address_associations')`,
     );
     const offsets = Object.fromEntries(
       (rows as unknown as { TABLE_NAME: string; AUTO_INCREMENT: string }[]).map((row) => [
@@ -198,7 +209,7 @@ describe('MySQL datastore (integration)', () => {
       user_identity_associations: expect.any(Number),
       system_users: expect.any(Number),
       addresses: expect.any(Number),
-      customer_address_associations: expect.any(Number),
+      address_associations: expect.any(Number),
     });
     const expectedMinimum = {
       orders: 1,
@@ -213,7 +224,7 @@ describe('MySQL datastore (integration)', () => {
       user_identity_associations: 10,
       system_users: 11,
       addresses: 12,
-      customer_address_associations: 13,
+      address_associations: 13,
     };
     for (const [table, multiple] of Object.entries(expectedMinimum)) {
       expect(offsets[table]).toBeGreaterThanOrEqual(multiple * 10 ** 13);
@@ -392,7 +403,7 @@ describe('MySQL datastore (integration)', () => {
         db.insert(userIdentityAssociations).values({
           ...by,
           userIdentityId: association.userIdentityId,
-          resourceType: RESOURCE_TYPE.CUSTOMER,
+          resourceType: BEHAVIOUR_TYPE.CUSTOMER,
           resourceId: customerId + 1,
         }),
       );
@@ -408,7 +419,7 @@ describe('MySQL datastore (integration)', () => {
         db.insert(userIdentityAssociations).values({
           ...by,
           userIdentityId: otherIdentity,
-          resourceType: RESOURCE_TYPE.CUSTOMER,
+          resourceType: BEHAVIOUR_TYPE.CUSTOMER,
           resourceId: customerId,
         }),
       );
@@ -425,7 +436,7 @@ describe('MySQL datastore (integration)', () => {
         db.insert(userIdentityAssociations).values({
           ...by,
           userIdentityId: association.userIdentityId,
-          resourceType: RESOURCE_TYPE.CUSTOMER,
+          resourceType: BEHAVIOUR_TYPE.CUSTOMER,
           resourceId: newCustomer[0].insertId,
         });
       expect(await failureCode(relink())).toBe('ER_DUP_ENTRY');
@@ -442,7 +453,7 @@ describe('MySQL datastore (integration)', () => {
         db.insert(userIdentityAssociations).values({
           ...by,
           userIdentityId: 1,
-          resourceType: RESOURCE_TYPE.CUSTOMER,
+          resourceType: BEHAVIOUR_TYPE.CUSTOMER,
           resourceId: customerId,
         }),
       );
@@ -516,9 +527,10 @@ describe('MySQL datastore (integration)', () => {
       addressId: number,
       values: { isDefault?: boolean; addressType?: ADDRESS_TYPE } = {},
     ) =>
-      db.insert(customerAddressAssociations).values({
+      db.insert(addressAssociations).values({
         ...by,
-        customerId,
+        resourceType: ADDRESS_RESOURCE_TYPE.CUSTOMER,
+        resourceId: customerId,
         addressId,
         addressType: values.addressType ?? ADDRESS_TYPE.SHIPPING,
         isDefault: values.isDefault ?? false,
@@ -538,8 +550,8 @@ describe('MySQL datastore (integration)', () => {
       await link(await insertAddress(), { addressType: ADDRESS_TYPE.BILLING });
       const rows = await db
         .select()
-        .from(customerAddressAssociations)
-        .where(eq(customerAddressAssociations.customerId, customerId));
+        .from(addressAssociations)
+        .where(eq(addressAssociations.resourceId, customerId));
       expect(rows).toHaveLength(2);
     });
 
@@ -552,15 +564,26 @@ describe('MySQL datastore (integration)', () => {
         link(second, { isDefault: true, addressType: ADDRESS_TYPE.BILLING }),
       ).resolves.toBeDefined();
       await db
-        .update(customerAddressAssociations)
+        .update(addressAssociations)
         .set({ deletedAt: new Date(), deletedBy: ACTOR_ID })
         .where(
           and(
-            eq(customerAddressAssociations.customerId, customerId),
-            eq(customerAddressAssociations.addressId, first),
+            eq(addressAssociations.resourceId, customerId),
+            eq(addressAssociations.addressId, first),
           ),
         );
       await expect(link(second, { isDefault: true })).resolves.toBeDefined();
+    });
+
+    it('only takes resource types that may own an address', async () => {
+      const addressId = await insertAddress();
+      const code = await failureCode(
+        db.execute(
+          sql`insert into address_associations (address_id, resource_type, resource_id, address_type, created_by, updated_by)
+              values (${addressId}, 'SYSTEM', ${customerId}, 'SHIPPING', ${ACTOR_ID}, ${ACTOR_ID})`,
+        ),
+      );
+      expect(code).toBeDefined();
     });
 
     it('rejects mapping the same address twice as the same type', async () => {
@@ -626,7 +649,7 @@ describe('MySQL datastore (integration)', () => {
       const associations = await db
         .select()
         .from(userIdentityAssociations)
-        .where(eq(userIdentityAssociations.resourceType, RESOURCE_TYPE.SYSTEM_USER));
+        .where(eq(userIdentityAssociations.resourceType, BEHAVIOUR_TYPE.SYSTEM));
       expect(associations.map((row) => row.resourceId).sort()).toEqual(
         users.map((user) => user.id).sort(),
       );
