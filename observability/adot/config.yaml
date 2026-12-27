@@ -1,0 +1,38 @@
+# AWS Distro for OpenTelemetry (ADOT) collector.
+# The API sends traces and logs here over OTLP; the collector forwards traces to X-Ray and logs to
+# CloudWatch Logs. Locally both live inside Floci (AWS_ENDPOINT_URL=http://floci:4566). On AWS,
+# leave AWS_ENDPOINT_URL unset and give the collector an IAM role instead of keys.
+# Metrics are NOT sent here: Prometheus pulls them from the API.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 2s
+
+exporters:
+  awsxray:
+    region: ${env:AWS_REGION}
+    endpoint: ${env:AWS_ENDPOINT_URL}
+    local_mode: true # do not look up EC2/ECS metadata
+  awscloudwatchlogs:
+    region: ${env:AWS_REGION}
+    endpoint: ${env:AWS_ENDPOINT_URL}
+    log_group_name: ${env:LOG_GROUP_NAME}
+    log_stream_name: ${env:LOG_STREAM_NAME}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [awsxray]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [awscloudwatchlogs]

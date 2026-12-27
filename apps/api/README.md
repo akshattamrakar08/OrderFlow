@@ -81,7 +81,7 @@ Operations deeper than `GRAPHQL_MAX_DEPTH` (default 8) are rejected. Use the `Bi
 
 - **Logs:** structured JSON through Pino (`nestjs-pino`). Every log line for a request carries `trace_id` and `span_id`, added by the OpenTelemetry Pino instrumentation. Authorization and cookie headers are redacted, and `/health` calls are not logged. Set the level with `LOG_LEVEL`.
 - **Trace ids in errors:** every REST error body and GraphQL error (`extensions.traceId`) includes the `traceId` of the failed request. Paste it into the logs (`grep <traceId>`) to see everything that happened for that request.
-- **Traces:** OpenTelemetry instruments HTTP, Express, NestJS, GraphQL, MySQL and the cache client. Spans always exist locally; they are exported only if `OTEL_EXPORTER_OTLP_ENDPOINT` is set (OTLP over HTTP).
+- **Traces and logs:** OpenTelemetry instruments HTTP, Express, NestJS, GraphQL, MySQL and the cache client. Spans always exist locally. If `OTEL_EXPORTER_OTLP_ENDPOINT` is set, traces and log records (with their trace ids) are sent over OTLP/HTTP to the ADOT collector, which forwards traces to X-Ray and logs to CloudWatch Logs. Trace ids use the X-Ray format (a timestamp prefix), and both W3C and X-Ray propagation headers are understood.
 - **Metrics:** Prometheus format at `http://<METRICS_HOST>:<METRICS_PORT>/metrics` (default `127.0.0.1:9464`), for example `http_server_request_duration` (request count, latency histogram, by method and status).
 - **Bootstrap order:** `src/telemetry/bootstrap.ts` is imported first in `main.ts` so the instrumentations can patch libraries before they load. Keep it first.
 
@@ -96,7 +96,7 @@ Copy `.env.example` to `.env`. The `yarn start:api` scripts load it. The environ
 | `SHUTDOWN_DRAIN_DELAY_MS` | `0` | After shutdown starts, keep serving this long while `/health/ready` reports not-ready, so load balancers drain first. Keep it below `SHUTDOWN_TIMEOUT_MS` |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
 | `OTEL_SERVICE_NAME` | `orderflow-api` | Service name on traces and metrics |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Optional OTLP/HTTP endpoint to export traces to |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Optional OTLP/HTTP endpoint (the ADOT collector) for traces and logs |
 | `METRICS_HOST`, `METRICS_PORT` | `127.0.0.1`, `9464` | Where `/metrics` listens |
 | `GRAPHQL_ALLOW_ARBITRARY_QUERIES` | `false` | `true` allows raw queries, introspection and the landing page (local development only) |
 | `GRAPHQL_MAX_DEPTH` | `8` | Maximum GraphQL operation depth |

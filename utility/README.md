@@ -14,7 +14,7 @@ import { DomainError, ERROR_CODE } from '@utility/errors';
 | `@utility/http` | `AllExceptionsFilter` (one error shape for every failure, with the trace id, never leaking internals) and `ErrorResponseDto`. |
 | `@utility/shutdown` | `setupGracefulShutdown(app, { timeoutMs })`: closes on SIGTERM/SIGINT, drains, hard timeout. |
 | `@utility/logging` | `LOG_LEVEL` and `buildPinoHttpOptions(...)`: JSON logs with secrets redacted. |
-| `@utility/telemetry` | `startTelemetry(options)`, `shutdownTelemetry()` and `TelemetryModule`: OpenTelemetry traces and Prometheus metrics. |
+| `@utility/telemetry` | `startTelemetry(options)`, `shutdownTelemetry()` and `TelemetryModule`: OpenTelemetry traces and logs (OTLP to the ADOT collector, X-Ray trace ids) and Prometheus metrics. |
 
 ## Rules
 

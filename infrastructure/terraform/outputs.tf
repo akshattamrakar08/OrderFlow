@@ -30,6 +30,11 @@ output "cache_port" {
   value = aws_elasticache_cluster.orderflow.cache_nodes[0].port
 }
 
+output "app_log_group_name" {
+  description = "Set APP_LOG_GROUP_NAME to this; the ADOT collector writes logs here."
+  value       = aws_cloudwatch_log_group.app.name
+}
+
 output "queue_urls" {
   value = { for name, queue in aws_sqs_queue.main : name => queue.url }
 }
