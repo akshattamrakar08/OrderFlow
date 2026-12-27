@@ -1,0 +1,53 @@
+<div class="shell">
+  <aside class="sidebar" [class.open]="menuOpen()">
+    <a class="brand" routerLink="/" (click)="menuOpen.set(false)">
+      <i class="pi pi-box"></i>
+      <span>OrderFlow</span>
+    </a>
+
+    <nav>
+      @for (item of items; track item.path) {
+        <a
+          [routerLink]="'/' + item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: item.path === '' }"
+          (click)="menuOpen.set(false)"
+        >
+          <i class="pi" [class]="item.icon"></i>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-foot">
+      <p-button
+        [icon]="theme.dark() ? 'pi pi-sun' : 'pi pi-moon'"
+        [label]="theme.dark() ? 'Light mode' : 'Dark mode'"
+        severity="secondary"
+        variant="text"
+        size="small"
+        (onClick)="theme.toggle()"
+      />
+    </div>
+  </aside>
+
+  @if (menuOpen()) {
+    <div class="scrim" (click)="menuOpen.set(false)"></div>
+  }
+
+  <div class="content">
+    <header class="topbar">
+      <p-button
+        icon="pi pi-bars"
+        severity="secondary"
+        variant="text"
+        aria-label="Open menu"
+        (onClick)="menuOpen.set(true)"
+      />
+      <span class="topbar-title">OrderFlow</span>
+    </header>
+    <main>
+      <router-outlet />
+    </main>
+  </div>
+</div>
