@@ -7,14 +7,15 @@ import { BigIntString, BigIntScalar } from '@utility/bigint';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 ```
 
-| Concern | What it gives you |
-| --- | --- |
-| `@utility/bigint` | `@BigIntString()` for REST DTOs and the `BigIntScalar` for GraphQL. BIGINT values are numbers inside the app and strings on the wire. Also `parseBigIntString` and `isBigIntNumber`. |
-| `@utility/errors` | `DomainError`, the `ERROR_CODE` enum and `ERROR_HTTP_STATUS` (how each code maps to an HTTP status). Services throw `DomainError`. |
-| `@utility/http` | `AllExceptionsFilter` (one error shape for every failure, with the trace id, never leaking internals) and `ErrorResponseDto`. |
-| `@utility/shutdown` | `setupGracefulShutdown(app, { timeoutMs, afterClose })`: on SIGTERM/SIGINT it closes the app (drains requests, runs the destroy and shutdown hooks), then runs `afterClose` (flush telemetry), then exits 0. A hard timeout exits 1. It owns the signals, so do not also call `enableShutdownHooks()`. |
-| `@utility/logging` | `LOG_LEVEL` and `buildPinoHttpOptions(...)`: JSON logs with secrets redacted. |
-| `@utility/telemetry` | `startTelemetry(options)` and `shutdownTelemetry()` (sends what is still buffered, then stops; pass it as `afterClose`): OpenTelemetry traces and logs (OTLP to the ADOT collector, X-Ray trace ids) and Prometheus metrics. |
+| Concern              | What it gives you                                                                                                                                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@utility/bigint`    | `@BigIntString()` for REST DTOs and the `BigIntScalar` for GraphQL. BIGINT values are numbers inside the app and strings on the wire. Also `parseBigIntString` and `isBigIntNumber`.                                                                                                                   |
+| `@utility/errors`    | `SystemError` (the one error shape for REST and GraphQL) and `toSystemError`, `DomainError`, the `ERROR_CODE` enum (every error in the system, each with a unique four-digit number), `ERROR_HTTP_STATUS`, `ERROR_LOG_LEVEL` and `validationExceptionFactory`. Services throw `DomainError`.           |
+| `@utility/i18n`      | `AppI18nModule` (language from `x-lang` or `Accept-Language`, fallback `en-US`), `EN_US_ERROR_MESSAGES` (one message per error code) and `localizeError`.                                                                                                                                              |
+| `@utility/http`      | `AllExceptionsFilter` (sends the `SystemError` as the REST body, never leaking internals), `traceIdMiddleware` (the `x-trace-id` header on every response), `HTTP_HEADER` and `SystemErrorDto` for Swagger.                                                                                            |
+| `@utility/shutdown`  | `setupGracefulShutdown(app, { timeoutMs, afterClose })`: on SIGTERM/SIGINT it closes the app (drains requests, runs the destroy and shutdown hooks), then runs `afterClose` (flush telemetry), then exits 0. A hard timeout exits 1. It owns the signals, so do not also call `enableShutdownHooks()`. |
+| `@utility/logging`   | `LOG_LEVEL` and `buildPinoHttpOptions(...)`: JSON logs with secrets redacted.                                                                                                                                                                                                                          |
+| `@utility/telemetry` | `startTelemetry(options)` and `shutdownTelemetry()` (sends what is still buffered, then stops; pass it as `afterClose`): OpenTelemetry traces and logs (OTLP to the ADOT collector, X-Ray trace ids) and Prometheus metrics.                                                                           |
 
 ## Rules
 

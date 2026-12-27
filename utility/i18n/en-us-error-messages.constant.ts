@@ -1,0 +1,52 @@
+import { ERROR_CODE } from '../errors';
+
+export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
+  [ERROR_CODE.INTERNAL_ERROR]: 'Something went wrong on our side. Please try again later.',
+  [ERROR_CODE.INVALID_REQUEST]: 'The request is not valid.',
+  [ERROR_CODE.NOT_FOUND]: 'We could not find what you asked for.',
+  [ERROR_CODE.CONFLICT]: 'This conflicts with the current state. Please refresh and try again.',
+  [ERROR_CODE.UNAUTHORIZED]: 'Please sign in to continue.',
+  [ERROR_CODE.FORBIDDEN]: 'You do not have permission to do this.',
+  [ERROR_CODE.TOO_MANY_REQUESTS]: 'Too many requests. Please wait a moment and try again.',
+  [ERROR_CODE.SERVICE_UNAVAILABLE]: 'The service is busy right now. Please try again shortly.',
+  [ERROR_CODE.VALIDATION_FAILED]: 'Some of the information you entered is not valid.',
+
+  [ERROR_CODE.DATABASE_DUPLICATE_ENTRY]: 'This already exists.',
+  [ERROR_CODE.DATABASE_REFERENCED_ROW_MISSING]: 'Something this depends on does not exist.',
+  [ERROR_CODE.DATABASE_ROW_IS_REFERENCED]: 'This is still in use and cannot be changed.',
+  [ERROR_CODE.DATABASE_CHECK_VIOLATED]: 'The information does not meet the required rules.',
+  [ERROR_CODE.DATABASE_REQUIRED_VALUE_MISSING]: 'A required value is missing.',
+  [ERROR_CODE.DATABASE_INVALID_VALUE]: 'A value is not in the expected format.',
+  [ERROR_CODE.DATABASE_DEADLOCK]: 'The service is busy right now. Please try again.',
+  [ERROR_CODE.DATABASE_LOCK_TIMEOUT]: 'The service is busy right now. Please try again.',
+  [ERROR_CODE.DATABASE_CONNECTION_FAILED]: 'The service is unavailable. Please try again later.',
+  [ERROR_CODE.DATABASE_ACCESS_DENIED]: 'Something went wrong on our side. Please try again later.',
+  [ERROR_CODE.DATABASE_UNKNOWN]: 'Something went wrong on our side. Please try again later.',
+
+  [ERROR_CODE.AUTH_INVALID_CREDENTIALS]: 'The email, phone number or password is incorrect.',
+  [ERROR_CODE.AUTH_TOKEN_MISSING]: 'Please sign in to continue.',
+  [ERROR_CODE.AUTH_TOKEN_INVALID]: 'Your session is not valid. Please sign in again.',
+  [ERROR_CODE.AUTH_TOKEN_EXPIRED]: 'Your session has expired. Please sign in again.',
+  [ERROR_CODE.AUTH_ACCOUNT_NOT_CONFIRMED]: 'Please confirm your account before signing in.',
+  [ERROR_CODE.AUTH_ACCOUNT_DISABLED]: 'This account is disabled.',
+  [ERROR_CODE.AUTH_CONFIRMATION_CODE_INVALID]: 'The confirmation code is not correct.',
+  [ERROR_CODE.AUTH_CONFIRMATION_CODE_EXPIRED]:
+    'The confirmation code has expired. Request a new one.',
+  [ERROR_CODE.AUTH_ROLE_NOT_ALLOWED]: 'Your role does not allow this.',
+
+  [ERROR_CODE.CUSTOMER_NOT_FOUND]: 'We could not find this customer.',
+  [ERROR_CODE.CUSTOMER_EMAIL_TAKEN]: 'This email address is already registered.',
+  [ERROR_CODE.CUSTOMER_PHONE_TAKEN]: 'This phone number is already registered.',
+  [ERROR_CODE.CUSTOMER_SUSPENDED]: 'This customer account is suspended.',
+  [ERROR_CODE.CUSTOMER_CONTACT_REQUIRED]: 'Enter an email address or a phone number.',
+
+  [ERROR_CODE.ADDRESS_NOT_FOUND]: 'We could not find this address.',
+
+  [ERROR_CODE.ORDER_NOT_FOUND]: 'We could not find this order.',
+  [ERROR_CODE.ORDER_IDEMPOTENCY_KEY_REUSED]:
+    'This request key was already used for a different order.',
+
+  [ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK]: 'There is not enough stock for this item.',
+
+  [ERROR_CODE.PAYMENT_FAILED]: 'The payment could not be completed.',
+};

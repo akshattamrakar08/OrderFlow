@@ -1,34 +1,54 @@
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
+import { Logger } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
 import { GraphQLFormattedError } from 'graphql';
-import { DomainError, ERROR_CODE } from '@utility/errors';
+import {
+  DomainError,
+  ERROR_CODE,
+  ERROR_HTTP_STATUS,
+  ERROR_LOG_LEVEL,
+  SystemError,
+  toSystemError,
+} from '@utility/errors';
+import { localizeError } from '@utility/i18n';
 
-const INTERNAL_MESSAGE = 'Internal server error';
+const logger = new Logger('GraphQL');
 
-/**
- * Same rules as the REST filter: business errors keep their message and carry their code;
- * unexpected errors are masked so internals never leak.
- */
+function toGraphQLSystemError(
+  formatted: GraphQLFormattedError,
+  original: unknown,
+  traceId?: string,
+): SystemError {
+  const isClientError =
+    !(original instanceof DomainError) &&
+    formatted.extensions?.code !== ApolloServerErrorCode.INTERNAL_SERVER_ERROR;
+  if (!isClientError) {
+    return toSystemError(original, traceId);
+  }
+  const error: SystemError = {
+    code: ERROR_CODE.INVALID_REQUEST,
+    status: ERROR_HTTP_STATUS[ERROR_CODE.INVALID_REQUEST],
+    message: formatted.message,
+    details: [{ message: formatted.message }],
+  };
+  return traceId ? { ...error, traceId } : error;
+}
+
 export function formatGraphQLError(
   formatted: GraphQLFormattedError,
   error: unknown,
 ): GraphQLFormattedError {
-  const traceId = trace.getActiveSpan()?.spanContext().traceId;
-  const withTrace = (result: GraphQLFormattedError): GraphQLFormattedError =>
-    traceId ? { ...result, extensions: { ...result.extensions, traceId } } : result;
-
   const original = unwrapResolverError(error);
-  if (original instanceof DomainError) {
-    return withTrace({
-      ...formatted,
-      extensions: { ...formatted.extensions, code: original.code },
-    });
-  }
-  if (formatted.extensions?.code === ApolloServerErrorCode.INTERNAL_SERVER_ERROR) {
-    return withTrace({
-      message: INTERNAL_MESSAGE,
-      extensions: { code: ERROR_CODE.INTERNAL_ERROR },
-    });
-  }
-  return withTrace(formatted);
+  const traceId = trace.getActiveSpan()?.spanContext().traceId;
+  const systemError = toGraphQLSystemError(formatted, original, traceId);
+  logger[ERROR_LOG_LEVEL[systemError.code]](
+    `${systemError.code} ${original instanceof Error ? original.message : systemError.message}`,
+  );
+  const localized = localizeError(systemError);
+  return {
+    message: localized.message,
+    ...(formatted.locations && { locations: formatted.locations }),
+    ...(formatted.path && { path: formatted.path }),
+    extensions: { ...localized },
+  };
 }

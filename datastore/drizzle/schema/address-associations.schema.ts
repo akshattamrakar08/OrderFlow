@@ -15,11 +15,6 @@ import { addresses } from './addresses.schema';
 import { auditColumns, auditConstraints, liveColumn } from './audit-columns';
 import { userIdentities } from './user-identities.schema';
 
-/**
- * Maps any kind of resource (a customer today, other kinds of user later) to an address, as
- * shipping or billing, and marks the default of each type. `resourceId` points at the table that
- * `resourceType` names, so the service checks it; it is not a foreign key.
- */
 export const addressAssociations = mysqlTable(
   'address_associations',
   {

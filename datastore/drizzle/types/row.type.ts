@@ -53,3 +53,10 @@ export type NewAddressRow = typeof addresses.$inferInsert;
 
 export type AddressAssociationRow = typeof addressAssociations.$inferSelect;
 export type NewAddressAssociationRow = typeof addressAssociations.$inferInsert;
+
+export type Changes<NewRow> = Partial<
+  Omit<
+    NewRow,
+    'id' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'deletedAt' | 'deletedBy'
+  >
+>;

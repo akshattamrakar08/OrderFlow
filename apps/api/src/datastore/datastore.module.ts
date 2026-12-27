@@ -1,4 +1,5 @@
 import { Inject, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { createDatabase, createCache } from '@datastore';
 import type { DatabaseConnection, CacheConnection } from '@datastore';
 import { ConfigModule } from '../config/config.module';
@@ -13,9 +14,10 @@ const cacheLogger = new Logger('Cache');
   providers: [
     {
       provide: DATASTORE_TOKEN.DATABASE,
-      inject: [CONFIG_TOKEN.APP_CONFIG],
-      useFactory: async (config: AppConfig): Promise<DatabaseConnection> => {
-        const database = createDatabase(config.database);
+      inject: [CONFIG_TOKEN.APP_CONFIG, PinoLogger],
+      useFactory: async (config: AppConfig, logger: PinoLogger): Promise<DatabaseConnection> => {
+        logger.setContext('Database');
+        const database = createDatabase({ ...config.database, logger });
         await database.ping(); // fail fast if MySQL is unreachable
         return database;
       },

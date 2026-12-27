@@ -4,7 +4,6 @@ import { enumValues } from '../utils/enum-values.util';
 import { userIdentities } from './user-identities.schema';
 import { auditColumns, auditConstraints, liveColumn } from './audit-columns';
 
-/** Links an identity to a resource of each type (a customer profile today). `resourceId` is checked by the service. */
 export const userIdentityAssociations = mysqlTable(
   'user_identity_associations',
   {

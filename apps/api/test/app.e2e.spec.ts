@@ -1,5 +1,9 @@
 import { INestApplication } from '@nestjs/common';
+import { Span, trace } from '@opentelemetry/api';
 import request from 'supertest';
+import { ERROR_CODE } from '@utility/errors';
+import { HTTP_HEADER } from '@utility/http';
+import { EN_US_ERROR_MESSAGES as MESSAGES } from '@utility/i18n';
 import { HEALTH_STATUS, DEPENDENCY_STATUS } from '../src/health/enums/health.enum';
 import { ShutdownCoordinator } from '../src/health/shutdown.coordinator';
 import manifest from '../src/graphql/persisted-queries.manifest.json';
@@ -71,7 +75,12 @@ describe('API (e2e)', () => {
     it('answers unknown routes with the standard error shape', async () => {
       await request(server)
         .get('/nope')
-        .expect(404, { statusCode: 404, error: 'Not Found', message: 'Cannot GET /nope' });
+        .expect(404, {
+          code: ERROR_CODE.NOT_FOUND,
+          status: 404,
+          message: MESSAGES[ERROR_CODE.NOT_FOUND],
+          details: [{ message: 'Cannot GET /nope' }],
+        });
     });
 
     it('accepts a valid body and returns BIGINT values as strings', async () => {
@@ -86,13 +95,19 @@ describe('API (e2e)', () => {
         .post('/test/echo')
         .send({ name: 'x', id: 5 })
         .expect(400);
-      expect(response.body.statusCode).toBe(400);
-      expect(response.body.message).toEqual([expect.stringContaining('id must be a non-negative')]);
+      expect(response.body).toMatchObject({
+        code: ERROR_CODE.VALIDATION_FAILED,
+        status: 400,
+        message: MESSAGES[ERROR_CODE.VALIDATION_FAILED],
+      });
+      expect(response.body.details).toEqual([
+        { field: 'id', message: expect.stringContaining('id must be a non-negative') },
+      ]);
     });
 
     it('lists every validation problem together', async () => {
       const response = await request(server).post('/test/echo').send({ id: '-1' }).expect(400);
-      expect(response.body.message).toHaveLength(3); // name (2 rules) and id
+      expect(response.body.details).toHaveLength(3); // name (2 rules) and id
     });
 
     it('rejects unknown properties', async () => {
@@ -100,23 +115,39 @@ describe('API (e2e)', () => {
         .post('/test/echo')
         .send({ name: 'x', id: '1', admin: true })
         .expect(400);
-      expect(response.body.message).toContain('property admin should not exist');
+      expect(response.body.details).toEqual([
+        { field: 'admin', message: 'property admin should not exist' },
+      ]);
     });
 
     it('maps a DomainError to its HTTP status', async () => {
-      await request(server)
-        .get('/test/conflict')
-        .expect(409, { statusCode: 409, error: 'Conflict', message: 'already exists' });
+      await request(server).get('/test/conflict').expect(409, {
+        code: ERROR_CODE.CONFLICT,
+        status: 409,
+        message: MESSAGES[ERROR_CODE.CONFLICT],
+      });
     });
 
     it('never leaks the details of an unexpected error', async () => {
       const response = await request(server).get('/test/boom').expect(500);
       expect(response.body).toEqual({
-        statusCode: 500,
-        error: 'Internal Server Error',
-        message: 'Internal server error',
+        code: ERROR_CODE.INTERNAL_ERROR,
+        status: 500,
+        message: MESSAGES[ERROR_CODE.INTERNAL_ERROR],
       });
       expect(JSON.stringify(response.body)).not.toContain('hunter2');
+    });
+
+    it('answers in English (US) whatever language the client asks for', async () => {
+      for (const language of ['fr-FR,fr;q=0.9', 'en-GB', 'de']) {
+        const response = await request(server)
+          .get('/test/conflict')
+          .set('Accept-Language', language)
+          .expect(409);
+        expect(response.body.message).toBe(MESSAGES[ERROR_CODE.CONFLICT]);
+      }
+      const byHeader = await request(server).get('/test/conflict').set('x-lang', 'es').expect(409);
+      expect(byHeader.body.message).toBe(MESSAGES[ERROR_CODE.CONFLICT]);
     });
 
     it('serves Swagger docs for the endpoints', async () => {
@@ -158,19 +189,24 @@ describe('API (e2e)', () => {
         .post('/graphql')
         .send(persisted('0'.repeat(64)))
         .expect(400, {
-          statusCode: 400,
-          error: 'Bad Request',
-          message: 'Unknown persisted operation',
+          code: ERROR_CODE.INVALID_REQUEST,
+          status: 400,
+          message: MESSAGES[ERROR_CODE.INVALID_REQUEST],
+          details: [{ message: 'Unknown persisted operation' }],
         });
     });
 
     it('rejects raw queries and introspection', async () => {
       for (const query of ['{ apiInfo { name } }', '{ __schema { types { name } } }']) {
-        await request(server).post('/graphql').send({ query }).expect(400, {
-          statusCode: 400,
-          error: 'Bad Request',
-          message: 'Only persisted operations are accepted',
-        });
+        await request(server)
+          .post('/graphql')
+          .send({ query })
+          .expect(400, {
+            code: ERROR_CODE.INVALID_REQUEST,
+            status: 400,
+            message: MESSAGES[ERROR_CODE.INVALID_REQUEST],
+            details: [{ message: 'Only persisted operations are accepted' }],
+          });
       }
     });
   });
@@ -202,6 +238,48 @@ describe('API (e2e)', () => {
     });
   });
 
+  describe('trace id response header', () => {
+    const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+    let testApp: TestApp;
+    let server: ReturnType<INestApplication['getHttpServer']>;
+
+    beforeAll(async () => {
+      testApp = await createTestApp({ allowArbitraryQueries: true, controllers: [TestController] });
+      server = testApp.app.getHttpServer();
+    });
+    afterAll(() => testApp.app.close());
+    beforeEach(() => {
+      const span = { spanContext: () => ({ traceId }) } as unknown as Span;
+      jest.spyOn(trace, 'getActiveSpan').mockReturnValue(span);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('is sent on a successful REST response', async () => {
+      const response = await request(server).get('/health').expect(200);
+      expect(response.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
+    });
+
+    it('is sent on a REST error, and matches the traceId in the body', async () => {
+      const response = await request(server).get('/test/conflict').expect(409);
+      expect(response.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
+      expect(response.body.traceId).toBe(traceId);
+    });
+
+    it('is sent on a GraphQL response, success or error', async () => {
+      const ok = await request(server).post('/graphql').send({ query: '{ apiInfo { name } }' });
+      expect(ok.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
+      const failed = await request(server).post('/graphql').send({ query: '{ nothing }' });
+      expect(failed.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
+      expect(failed.body.errors[0].extensions.traceId).toBe(traceId);
+    });
+
+    it('is left out when there is no active span, rather than sent empty', async () => {
+      jest.restoreAllMocks();
+      const response = await request(server).get('/health').expect(200);
+      expect(response.headers).not.toHaveProperty(HTTP_HEADER.TRACE_ID);
+    });
+  });
+
   describe('GraphQL depth limit', () => {
     it('rejects operations deeper than GRAPHQL_MAX_DEPTH', async () => {
       const { app } = await createTestApp({ allowArbitraryQueries: true, graphqlMaxDepth: 1 });
@@ -209,7 +287,12 @@ describe('API (e2e)', () => {
         .post('/graphql')
         .send({ query: '{ apiInfo { name } }' })
         .expect(400);
-      expect(response.body.errors[0].message).toBe('Operation depth 2 exceeds the limit of 1');
+      expect(response.body.errors[0].extensions).toMatchObject({
+        code: ERROR_CODE.INVALID_REQUEST,
+        status: 400,
+        message: MESSAGES[ERROR_CODE.INVALID_REQUEST],
+        details: [{ message: 'Operation depth 2 exceeds the limit of 1' }],
+      });
       await app.close();
     });
   });

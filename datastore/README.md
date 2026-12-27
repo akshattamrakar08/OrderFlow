@@ -97,7 +97,7 @@ Neither exposes the underlying library (Drizzle, `mysql2`, `ioredis`). The API w
 yarn test:integration
 ```
 
-It needs Floci running with MySQL, the users created and the migrations applied. It covers the connection and `ping`, transaction commit and rollback, the auto-increment offsets, the constraints the reliability design depends on (the `processed_messages` unique key, foreign keys, the quantity check, enums), the last-item race (20 concurrent buyers, exactly one wins; stock never goes negative), and that the application user cannot change the schema. Each test cleans up the rows it creates. These tests are not part of `yarn test` and do not run in CI. DAO tests will be added here as the DAOs are written.
+It needs Floci running with MySQL, the users created and the migrations applied. It covers the connection and `ping`, transaction commit and rollback, the auto-increment offsets, the constraints the reliability design depends on (the `processed_messages` unique key, foreign keys, the quantity check, enums), the last-item race (20 concurrent buyers, exactly one wins; stock never goes negative), and that the application user cannot change the schema. Each test cleans up the rows it creates. These tests are not part of `yarn test` and do not run in CI. `dao.integration.spec.ts` covers the DAOs: finders, updates and audit columns, soft delete, transactions, the `DatabaseError` codes and the debug logging.
 
 ## Drizzle
 
