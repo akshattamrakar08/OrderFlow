@@ -317,6 +317,7 @@ describe('MySQL datastore (integration)', () => {
     });
 
     it('lets a SKU be used again once its item is deleted', async () => {
+      await db.insert(inventory).values(stock(MARKER_SKUS[0], 1));
       await db
         .update(inventory)
         .set({ deletedAt: new Date(), deletedBy: by.createdBy })

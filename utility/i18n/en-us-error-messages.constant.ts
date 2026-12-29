@@ -57,5 +57,7 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
   [ERROR_CODE.INVENTORY_HAS_RESERVED_STOCK]:
     'This item has units reserved for orders and cannot be removed yet.',
 
+  [ERROR_CODE.INVENTORY_NOT_PRICED]: 'This item has no price yet and cannot be ordered.',
+
   [ERROR_CODE.PAYMENT_FAILED]: 'The payment could not be completed.',
 };

@@ -14,8 +14,13 @@ import type {
   NewAddressRow,
   NewCustomerRow,
   NewInventoryRow,
+  NewOrderItemRow,
+  NewOrderRow,
+  NewOutboxEventRow,
   NewUserIdentityAssociationRow,
   NewUserIdentityRow,
+  OrderItemRow,
+  OrderRow,
   SystemUserRow,
   UserIdentityAssociationRow,
   UserIdentityRow,
@@ -120,13 +125,14 @@ export interface AddressAssociationsDao {
 }
 
 export type InventoryDetailsChanges = Partial<
-  Pick<NewInventoryRow, 'sku' | 'name' | 'description'>
+  Pick<NewInventoryRow, 'sku' | 'name' | 'description' | 'unitPrice'>
 >;
 
 export interface InventoryDao {
   add(row: NewInventoryRow, transaction?: Transaction): Promise<InventoryRow>;
   getById(id: number, transaction?: Transaction): Promise<InventoryRow | undefined>;
   getBySku(sku: string, transaction?: Transaction): Promise<InventoryRow | undefined>;
+  getByIds(ids: number[], transaction?: Transaction): Promise<InventoryRow[]>;
   getAll(limit: number, offset: number, transaction?: Transaction): Promise<InventoryRow[]>;
   count(transaction?: Transaction): Promise<number>;
   update(
@@ -145,6 +151,26 @@ export interface InventoryDao {
   delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
 }
 
+export interface OrdersDao {
+  add(row: NewOrderRow, transaction?: Transaction): Promise<OrderRow>;
+  getById(id: number, transaction?: Transaction): Promise<OrderRow | undefined>;
+  /** Includes soft-deleted orders: a key is never used twice by one user. */
+  getByIdempotencyKey(
+    userIdentityId: number,
+    idempotencyKey: string,
+    transaction?: Transaction,
+  ): Promise<OrderRow | undefined>;
+}
+
+export interface OrderItemsDao {
+  addAll(rows: NewOrderItemRow[], transaction?: Transaction): Promise<void>;
+  getByOrderId(orderId: number, transaction?: Transaction): Promise<OrderItemRow[]>;
+}
+
+export interface OutboxEventsDao {
+  add(row: NewOutboxEventRow, transaction?: Transaction): Promise<void>;
+}
+
 export interface DataAccess {
   readonly userIdentities: UserIdentitiesDao;
   readonly customers: CustomersDao;
@@ -153,4 +179,7 @@ export interface DataAccess {
   readonly addresses: AddressesDao;
   readonly addressAssociations: AddressAssociationsDao;
   readonly inventory: InventoryDao;
+  readonly orders: OrdersDao;
+  readonly orderItems: OrderItemsDao;
+  readonly outboxEvents: OutboxEventsDao;
 }

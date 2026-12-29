@@ -10,6 +10,7 @@ import { CustomersModule } from './customers/customers.module';
 import { HealthModule } from './health/health.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { LoggingModule } from './logging/logging.module';
+import { OrdersModule } from './orders/orders.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { LoggingModule } from './logging/logging.module';
     AccessModule,
     CustomersModule,
     InventoryModule,
+    OrdersModule,
     HealthModule,
   ],
   providers: [

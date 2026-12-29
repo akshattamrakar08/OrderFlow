@@ -15,6 +15,7 @@ function toResponse(row: InventoryRow): InventoryResponseDto {
     sku: row.sku,
     name: row.name,
     description: row.description,
+    unitPrice: row.unitPrice,
     quantity: row.quantity,
     available: row.available,
     reserved: row.reserved,
@@ -36,6 +37,7 @@ export class InventoryService {
         sku: request.sku,
         name: request.name,
         description: request.description,
+        unitPrice: request.unitPrice,
         quantity: request.quantity,
         available: request.quantity,
         reserved: 0,
@@ -78,6 +80,7 @@ export class InventoryService {
       ...(request.sku !== undefined && { sku: request.sku }),
       ...(request.name !== undefined && { name: request.name }),
       ...(request.description !== undefined && { description: request.description || null }),
+      ...(request.unitPrice !== undefined && { unitPrice: request.unitPrice }),
     };
     await this.database.runInTransaction(async (transaction) => {
       try {

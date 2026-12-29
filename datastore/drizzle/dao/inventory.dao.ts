@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { InventoryDao, InventoryDetailsChanges } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import { inventory } from '../schema/inventory.schema';
@@ -33,6 +33,17 @@ export class InventoryDrizzleDao extends BaseDao implements InventoryDao {
   getBySku(sku: string, transaction?: Transaction): Promise<InventoryRow | undefined> {
     return this.run('getBySku', {}, transaction, () =>
       this.getLive(eq(inventory.sku, sku), transaction),
+    );
+  }
+
+  getByIds(ids: number[], transaction?: Transaction): Promise<InventoryRow[]> {
+    return this.run('getByIds', { ids }, transaction, async () =>
+      ids.length === 0
+        ? []
+        : this.executor(transaction)
+            .select()
+            .from(inventory)
+            .where(and(inArray(inventory.id, ids), isNull(inventory.deletedAt))),
     );
   }
 
