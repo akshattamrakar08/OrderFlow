@@ -6,6 +6,7 @@ CREATE TABLE inventory (
   sku         VARCHAR(64)  NOT NULL COMMENT 'stock keeping unit, unique among live items',
   name        VARCHAR(200) NOT NULL,
   description VARCHAR(1000) NULL,
+  unit_price  BIGINT UNSIGNED NULL COMMENT 'minor currency units; NULL means the item cannot be ordered yet',
   quantity    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'units on hand: available plus reserved',
   available   INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'units that can still be sold',
   reserved    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'units held for orders in progress',

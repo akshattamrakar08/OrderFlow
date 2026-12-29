@@ -74,6 +74,17 @@ The `users` module owns Cognito (Floci locally): registration, confirmation, sig
 
 To try it over HTTPS: `yarn certs:dev`, then start the API (`TLS_KEY_PATH` and `TLS_CERT_PATH` in `.env`) and call `https://localhost:3000` with `curl -k -c jar.txt -b jar.txt`. The Swagger page at `/docs` lists these endpoints with their cookie.
 
+## Orders
+
+Any signed-in user can place an order and read their own.
+
+| Method and path   | What it does                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST /orders`    | Saves the order as `PENDING` with an `ORDER_CREATED` outbox event, in one transaction, and returns its id. |
+| `GET /orders/:id` | The order, its items and status. Another user's order is a 404.                                            |
+
+`POST /orders` takes `{ "items": [{ "productId": "30000000000000", "quantity": 2 }] }` and needs an `Idempotency-Key` header. Repeating a key with the same items returns the first order; with different items it is a 409 (`6002`). Prices come from the inventory item (`unitPrice`, minor currency units); an item without one is a 409 (`7006`). Stock is not checked here: the inventory worker (not built yet) reserves it.
+
 ## A friendly HTTPS address: `https://orderflow`
 
 The API serves HTTPS on `localhost:3000`. To use `https://orderflow/docs` (port 443, no port number) instead:

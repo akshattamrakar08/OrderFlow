@@ -76,7 +76,14 @@ To inspect or undo the last changeset, override the command, for example `docker
 1. Create the next file, `schema/changes/<number>.changelog.sql` (zero-padded, e.g. `0008.changelog.sql`), starting with `--liquibase formatted sql`, a `--changeset orderflow:<id>` line and a `--rollback`.
 2. Add it to `schema/db.changelog-master.yaml` in order.
 3. Update the matching Drizzle schema in `drizzle/schema/` and the DB enums in `enums/` in the same change.
-4. Never edit a changeset that has already run anywhere. Add a new one.
+4. Until the product ships there is no data to keep: change a table by editing its original `CREATE TABLE` changeset instead of adding an `ALTER`. Then rebuild the local database, which deletes every row:
+
+   ```bash
+   docker compose run --rm liquibase --search-path=/liquibase/changelog --changelog-file=schema/db.changelog-master.yaml drop-all
+   docker compose run --rm liquibase
+   ```
+
+   Accounts in Floci's Cognito survive this and no longer have a database row, so delete them or register with new addresses.
 
 Each table's auto-increment starts at its own offset (orders `10000000000000`, order_items `20000000000000`, ... in steps of `10^13`). A new table takes the next multiple.
 

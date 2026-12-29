@@ -8,6 +8,15 @@ export class InventoryResponseDto {
   @ApiProperty({ example: 'TSHIRT-BLK-M' }) sku!: string;
   @ApiProperty() name!: string;
   @ApiPropertyOptional({ nullable: true }) description!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '1999',
+    description: 'Minor currency units.',
+  })
+  @BigIntString()
+  unitPrice!: number | null;
+
   @ApiProperty({ description: 'Units on hand: available plus reserved.' }) quantity!: number;
   @ApiProperty({ description: 'Units that can still be sold.' }) available!: number;
   @ApiProperty({ description: 'Units held for orders in progress.' }) reserved!: number;

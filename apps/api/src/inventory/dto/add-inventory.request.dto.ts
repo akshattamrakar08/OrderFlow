@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BigIntString } from '@utility/bigint';
 import { Transform } from 'class-transformer';
 import {
   IsInt,
@@ -10,7 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { INVENTORY_QUANTITY_LIMIT } from '../enums/inventory.enum';
+import { INVENTORY_PRICE_LIMIT, INVENTORY_QUANTITY_LIMIT } from '../enums/inventory.enum';
 
 const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -34,6 +35,17 @@ export class AddInventoryRequestDto {
   @IsString()
   @MaxLength(1000)
   description?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '1999',
+    description:
+      'Price of one unit in minor currency units. An item without one cannot be ordered.',
+  })
+  @BigIntString()
+  @IsOptional()
+  @Max(INVENTORY_PRICE_LIMIT.MAX)
+  unitPrice?: number;
 
   @ApiProperty({ example: 25, description: 'Units on hand.' })
   @IsInt()
