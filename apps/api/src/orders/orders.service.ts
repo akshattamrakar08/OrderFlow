@@ -6,7 +6,13 @@ import { DomainError, ERROR_CODE } from '@utility/errors';
 import { currentTraceparent } from '@utility/telemetry';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import type { AddOrderItemRequestDto, AddOrderRequestDto } from './dto/add-order.request.dto';
-import { OrderItemResponseDto, OrderResponseDto } from './dto/order.response.dto';
+import {
+  OrderItemResponseDto,
+  OrderPageResponseDto,
+  OrderResponseDto,
+  OrderSummaryResponseDto,
+} from './dto/order.response.dto';
+import { ORDER_LIST_LIMIT } from './enums/orders.enum';
 
 interface PricedItem {
   productId: number;
@@ -79,6 +85,22 @@ export class OrdersService {
     }
   }
 
+  async list(
+    actorId: number,
+    limit: number = ORDER_LIST_LIMIT.DEFAULT,
+    offset = 0,
+  ): Promise<OrderPageResponseDto> {
+    const { orders } = this.database.dao;
+    const [rows, total] = await Promise.all([
+      orders.getByUser(actorId, limit, offset),
+      orders.countByUser(actorId),
+    ]);
+    const items = rows.map(({ id, status, totalAmount, createdAt }) =>
+      Object.assign(new OrderSummaryResponseDto(), { id, status, totalAmount, createdAt }),
+    );
+    return { items, total, limit, offset };
+  }
+
   /** Another user's order is reported as missing, so ids reveal nothing. */
   async get(id: number, actorId: number): Promise<OrderResponseDto> {
     const order = await this.database.dao.orders.getById(id);
@@ -86,12 +108,21 @@ export class OrdersService {
       throw new DomainError(ERROR_CODE.ORDER_NOT_FOUND, 'Order not found');
     }
     const items = await this.database.dao.orderItems.getByOrderId(id);
+    const products = await this.database.dao.inventory.getByIds(
+      items.map((item) => item.productId),
+    );
+    const names = new Map(products.map((product) => [product.id, product.name]));
     return Object.assign(new OrderResponseDto(), {
       id: order.id,
       status: order.status,
       totalAmount: order.totalAmount,
       items: items.map(({ productId, quantity, unitPrice }) =>
-        Object.assign(new OrderItemResponseDto(), { productId, quantity, unitPrice }),
+        Object.assign(new OrderItemResponseDto(), {
+          productId,
+          name: names.get(productId) ?? null,
+          quantity,
+          unitPrice,
+        }),
       ),
       createdAt: order.createdAt,
     });

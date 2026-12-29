@@ -12,6 +12,7 @@ const item = (id: number, over: Partial<InventoryItem> = {}): InventoryItem => (
   sku: `SKU-${id}`,
   name: `Item ${id}`,
   description: null,
+  unitPrice: null,
   quantity: 10,
   available: 10,
   reserved: 0,

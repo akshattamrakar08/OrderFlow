@@ -1,6 +1,8 @@
 # OrderFlow web
 
-A small Angular app that feels like a phone app: bottom tab bar, page transitions, swipe, pull to refresh, draggable bottom sheets, and a loader for each case. It is mobile first and also works on a desktop (sidebar instead of tabs). Built so far: register, sign in and out, profile, addresses and inventory (list, details, add, edit, remove). Orders and payments are placeholders until their APIs exist.
+A small Angular app that feels like a phone app: bottom tab bar, page transitions, swipe, pull to refresh, draggable bottom sheets, and a loader for each case. It is mobile first and also works on a desktop (sidebar instead of tabs). Built so far: register, sign in and out, profile, addresses, inventory (list, details, add, edit, remove, price) and orders (list, place, details). Payments is a placeholder until its API exists. Orders stay "Processing" until the workers are built.
+
+The basket and its `Idempotency-Key` are kept in `sessionStorage` (`core/order-draft.ts`), so a retry or reload cannot create a second order. Amounts have no currency yet, so none is shown.
 
 It is its own npm project, separate from the Yarn project at the repository root, so root `yarn lint`, `yarn typecheck` and `yarn test` do not touch it.
 
@@ -14,7 +16,7 @@ npm start
 
 Open http://localhost:4200. Start the API first (`yarn start:api:dev` at the root).
 
-The dev server forwards `/auth`, `/customers`, `/inventory` and `/health` to the API at `https://localhost:3000` (`proxy.conf.cjs`, self-signed certificate accepted). Browser and API then share one origin, so the session cookies (`HttpOnly`, `Secure`, `SameSite=Strict`) work without CORS. A request that asks for HTML (opening or reloading a page such as `/inventory/5`) is left to the app; only data calls reach the API. A production setup in front of both needs the same rule.
+The dev server forwards `/auth`, `/customers`, `/inventory`, `/orders` and `/health` to the API at `https://localhost:3000` (`proxy.conf.cjs`, self-signed certificate accepted). Browser and API then share one origin, so the session cookies (`HttpOnly`, `Secure`, `SameSite=Strict`) work without CORS. A request that asks for HTML (opening or reloading a page such as `/inventory/5`) is left to the app; only data calls reach the API. A production setup in front of both needs the same rule.
 
 ## Commands
 

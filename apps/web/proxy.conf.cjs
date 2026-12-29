@@ -12,5 +12,6 @@ module.exports = {
   '/auth': { ...API, bypass },
   '/customers': { ...API, bypass },
   '/inventory': { ...API, bypass },
+  '/orders': { ...API, bypass },
   '/health': { ...API, bypass },
 };

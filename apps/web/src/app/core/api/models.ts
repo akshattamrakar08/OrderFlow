@@ -95,6 +95,8 @@ export interface InventoryItem {
   sku: string;
   name: string;
   description: string | null;
+  /** Minor units; null means the item cannot be ordered. */
+  unitPrice: string | null;
   quantity: number;
   available: number;
   reserved: number;
@@ -114,5 +116,31 @@ export interface AddInventoryInput {
   sku: string;
   name: string;
   description?: string;
+  unitPrice?: string;
   quantity: number;
+}
+
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+
+export interface OrderLineInput {
+  productId: string;
+  quantity: number;
+}
+
+export interface OrderSummary {
+  id: string;
+  status: OrderStatus;
+  totalAmount: string;
+  createdAt: string;
+}
+
+export interface Order extends OrderSummary {
+  items: { productId: string; name: string | null; quantity: number; unitPrice: string }[];
+}
+
+export interface OrderPage {
+  items: OrderSummary[];
+  total: number;
+  limit: number;
+  offset: number;
 }

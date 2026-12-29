@@ -12,7 +12,7 @@ const VALID = { items: [{ productId: '30000000000001', quantity: 2 }] };
 describe('Orders over HTTP', () => {
   let app: INestApplication;
   let server: ReturnType<INestApplication['getHttpServer']>;
-  const orders = { add: jest.fn(), get: jest.fn() };
+  const orders = { add: jest.fn(), get: jest.fn(), list: jest.fn() };
 
   beforeAll(async () => {
     const testApp = await createTestApp({
@@ -69,6 +69,13 @@ describe('Orders over HTTP', () => {
   ])('rejects %s', async (_name, body) => {
     await post(body).expect(400);
     expect(orders.add).not.toHaveBeenCalled();
+  });
+
+  it('lists your own orders and checks the paging query', async () => {
+    orders.list.mockResolvedValue({ items: [], total: 0, limit: 10, offset: 0 });
+    await request(server).get('/orders?limit=10').set('Cookie', SIGNED_IN_COOKIE).expect(200);
+    expect(orders.list).toHaveBeenCalledWith(SIGNED_IN_USER.identityId, 10, undefined);
+    await request(server).get('/orders?limit=101').set('Cookie', SIGNED_IN_COOKIE).expect(400);
   });
 
   it('shows an order with string ids and amounts', async () => {

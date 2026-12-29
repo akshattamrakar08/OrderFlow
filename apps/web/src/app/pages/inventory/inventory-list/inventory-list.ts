@@ -13,6 +13,7 @@ import { InventoryApi } from '../../../core/api/inventory.api';
 import { InventoryItem } from '../../../core/api/models';
 import { Confirm } from '../../../core/confirm';
 import { Haptics } from '../../../core/haptics';
+import { formatMoney } from '../../../core/money';
 import { STOCK_LABEL, stockLevel } from '../../../core/stock';
 import { Toast } from '../../../core/toast';
 import { Button } from '../../../ui/button/button';
@@ -41,6 +42,7 @@ export class InventoryList implements OnInit {
 
   protected readonly stockLabel = STOCK_LABEL;
   protected readonly stockLevel = stockLevel;
+  protected readonly money = formatMoney;
 
   protected readonly items = signal<InventoryItem[]>([]);
   protected readonly total = signal(0);
@@ -91,11 +93,18 @@ export class InventoryList implements OnInit {
     this.form().submit();
   }
 
-  protected save({ name, sku, description, quantity }: InventoryFormValue): void {
+  protected save({ name, sku, description, unitPrice, quantity }: InventoryFormValue): void {
     if (this.saving()) return;
     this.saving.set(true);
     this.formError.set('');
-    this.api.add({ name, sku, quantity, ...(description && { description }) }).subscribe({
+    const input = {
+      name,
+      sku,
+      quantity,
+      ...(description && { description }),
+      ...(unitPrice && { unitPrice }),
+    };
+    this.api.add(input).subscribe({
       next: () => {
         this.saving.set(false);
         this.sheetOpen.set(false);

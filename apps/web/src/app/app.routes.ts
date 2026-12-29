@@ -5,12 +5,6 @@ import { AuthLayout } from './pages/auth/auth-layout/auth-layout';
 
 const comingSoon = [
   {
-    path: 'orders',
-    title: 'Orders',
-    description: 'Place and follow orders.',
-    icon: 'shopping-bag',
-  },
-  {
     path: 'payments',
     title: 'Payments',
     description: 'Payment history.',
@@ -58,6 +52,23 @@ export const routes: Routes = [
           import('./pages/inventory/inventory-detail/inventory-detail').then(
             (m) => m.InventoryDetail,
           ),
+      },
+      {
+        path: 'orders',
+        title: 'Orders · OrderFlow',
+        loadComponent: () =>
+          import('./pages/orders/order-list/order-list').then((m) => m.OrderList),
+      },
+      {
+        path: 'orders/new',
+        title: 'New order · OrderFlow',
+        loadComponent: () => import('./pages/orders/order-new/order-new').then((m) => m.OrderNew),
+      },
+      {
+        path: 'orders/:id',
+        title: 'Order · OrderFlow',
+        loadComponent: () =>
+          import('./pages/orders/order-detail/order-detail').then((m) => m.OrderDetail),
       },
       ...comingSoon,
     ],

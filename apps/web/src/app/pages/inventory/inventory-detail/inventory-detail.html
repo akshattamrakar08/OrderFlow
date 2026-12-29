@@ -44,6 +44,10 @@
       </div>
       <p class="desc">{{ item.description || 'No description.' }}</p>
       <div class="list-row">
+        <span class="grow muted">Price</span>
+        <span>{{ item.unitPrice === null ? 'Not set' : money(item.unitPrice) }}</span>
+      </div>
+      <div class="list-row">
         <span class="grow muted">Added</span>
         <span>{{ item.createdAt | date: 'mediumDate' }}</span>
       </div>

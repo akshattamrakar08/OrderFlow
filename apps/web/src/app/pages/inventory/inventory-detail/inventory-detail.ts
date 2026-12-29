@@ -15,6 +15,7 @@ import { InventoryApi } from '../../../core/api/inventory.api';
 import { InventoryItem, UpdateInventoryInput } from '../../../core/api/models';
 import { Confirm } from '../../../core/confirm';
 import { Haptics } from '../../../core/haptics';
+import { formatMoney } from '../../../core/money';
 import { STOCK_LABEL, stockLevel } from '../../../core/stock';
 import { Toast } from '../../../core/toast';
 import { Button } from '../../../ui/button/button';
@@ -49,6 +50,7 @@ export class InventoryDetail {
   private readonly form = viewChild(InventoryForm);
   protected readonly level = computed(() => stockLevel(this.item()?.available ?? 0));
   protected readonly stockLabel = STOCK_LABEL;
+  protected readonly money = formatMoney;
 
   constructor() {
     effect(() => this.load(this.id()));
@@ -72,6 +74,8 @@ export class InventoryDetail {
       ...(value.sku !== item.sku && { sku: value.sku }),
       ...(value.description !== (item.description ?? '') && { description: value.description }),
       ...(value.quantity !== item.quantity && { quantity: value.quantity }),
+      ...(value.unitPrice &&
+        value.unitPrice !== item.unitPrice && { unitPrice: value.unitPrice }),
     };
     if (Object.keys(changes).length === 0) {
       this.editing.set(false);

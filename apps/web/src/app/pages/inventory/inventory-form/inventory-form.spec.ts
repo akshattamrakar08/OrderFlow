@@ -8,6 +8,7 @@ const ITEM: InventoryItem = {
   sku: 'MUG-BLUE',
   name: 'Blue mug',
   description: 'Holds 300 ml',
+  unitPrice: null,
   quantity: 12,
   available: 9,
   reserved: 3,
@@ -74,7 +75,7 @@ describe('InventoryForm', () => {
     type(element, '#sku', ' MUG-BLUE ');
     fixture.componentInstance.form().submit();
     expect(fixture.componentInstance.values).toEqual([
-      { name: 'Blue mug', sku: 'MUG-BLUE', description: '', quantity: 1 },
+      { name: 'Blue mug', sku: 'MUG-BLUE', description: '', unitPrice: '', quantity: 1 },
     ]);
   });
 

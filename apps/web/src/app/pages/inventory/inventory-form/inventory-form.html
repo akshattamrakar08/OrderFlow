@@ -25,6 +25,22 @@
     <textarea class="input area" id="description" rows="3" formControlName="description"></textarea>
   </div>
   <div class="field">
+    <label for="price">Price (optional)</label>
+    <input
+      class="input"
+      id="price"
+      formControlName="price"
+      inputmode="decimal"
+      autocomplete="off"
+      placeholder="19.99"
+    />
+    @if (priceError()) {
+      <span class="hint">Enter a price like 19.99, up to 1,000,000.</span>
+    } @else {
+      <span class="hint">An item without a price cannot be ordered.</span>
+    }
+  </div>
+  <div class="field">
     <label for="quantity">Quantity</label>
     <app-stepper inputId="quantity" [min]="minQuantity" formControlName="quantity" />
     @if (minQuantity > 0) {
