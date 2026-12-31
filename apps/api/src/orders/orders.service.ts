@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { DatabaseConnection, OrderRow } from '@datastore';
-import { CURRENCY_CODE, DatabaseError, OUTBOX_EVENT_TYPE } from '@datastore';
+import type { CurrencyRow, DatabaseConnection, OrderRow } from '@datastore';
+import { DatabaseError, OUTBOX_EVENT_TYPE } from '@datastore';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 import { currentTraceparent } from '@utility/telemetry';
+import { currencyCodes } from '../common/currency-codes';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import type { AddOrderItemRequestDto, AddOrderRequestDto } from './dto/add-order.request.dto';
 import {
@@ -13,12 +14,7 @@ import {
   OrderSummaryResponseDto,
 } from './dto/order.response.dto';
 import { ORDER_LIST_LIMIT } from './enums/orders.enum';
-
-interface PricedItem {
-  productId: number;
-  quantity: number;
-  unitPrice: number;
-}
+import type { PricedItem } from './interfaces/order.interface';
 
 @Injectable()
 export class OrdersService {
@@ -26,7 +22,8 @@ export class OrdersService {
 
   /**
    * Saves the order, its items and the `ORDER_CREATED` event in one transaction and returns the
-   * order id. Stock is not checked or reserved here: the inventory worker does that. Repeating a
+   * order id. Stock is checked so an order that cannot be filled is refused early, but it is not
+   * reserved: units are held when payment starts, under the inventory version lock. Repeating a
    * request with the same key returns the order it already created.
    */
   async add(actorId: number, key: string, request: AddOrderRequestDto): Promise<number> {
@@ -36,14 +33,8 @@ export class OrdersService {
       return earlier.id;
     }
 
-    const currency = await this.database.dao.currencies.getByCode(CURRENCY_CODE.INR);
-    if (!currency?.isSupported) {
-      throw new DomainError(
-        ERROR_CODE.ORDER_CURRENCY_NOT_SUPPORTED,
-        `Currency ${CURRENCY_CODE.INR} is not supported`,
-      );
-    }
     const items = await this.priceItems(request.items);
+    const currency = await this.supportedCurrency(items);
     const totalAmount = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
     const audit = { createdBy: actorId, updatedBy: actorId };
     const { orders, orderItems, outboxEvents } = this.database.dao;
@@ -62,7 +53,13 @@ export class OrdersService {
           transaction,
         );
         await orderItems.addAll(
-          items.map((item) => ({ orderId: order.id, ...item, ...audit })),
+          items.map(({ productId, quantity, unitPrice }) => ({
+            orderId: order.id,
+            productId,
+            quantity,
+            unitPrice,
+            ...audit,
+          })),
           transaction,
         );
         await outboxEvents.add(
@@ -74,6 +71,7 @@ export class OrdersService {
               orderId: String(order.id),
               userIdentityId: String(actorId),
               totalAmount: String(totalAmount),
+              currency: currency.code,
               items: items.map((item) => ({
                 productId: String(item.productId),
                 quantity: item.quantity,
@@ -109,8 +107,18 @@ export class OrdersService {
       orders.getByUser(actorId, limit, offset),
       orders.countByUser(actorId),
     ]);
-    const items = rows.map(({ id, status, totalAmount, createdAt }) =>
-      Object.assign(new OrderSummaryResponseDto(), { id, status, totalAmount, createdAt }),
+    const codes = await currencyCodes(
+      this.database.dao.currencies,
+      rows.map((row) => row.currencyId),
+    );
+    const items = rows.map(({ id, status, totalAmount, currencyId, createdAt }) =>
+      Object.assign(new OrderSummaryResponseDto(), {
+        id,
+        status,
+        totalAmount,
+        currency: codes.get(currencyId),
+        createdAt,
+      }),
     );
     return { items, total, limit, offset };
   }
@@ -126,10 +134,12 @@ export class OrdersService {
       items.map((item) => item.productId),
     );
     const names = new Map(products.map((product) => [product.id, product.name]));
+    const codes = await currencyCodes(this.database.dao.currencies, [order.currencyId]);
     return Object.assign(new OrderResponseDto(), {
       id: order.id,
       status: order.status,
       totalAmount: order.totalAmount,
+      currency: codes.get(order.currencyId),
       items: items.map(({ productId, quantity, unitPrice }) =>
         Object.assign(new OrderItemResponseDto(), {
           productId,
@@ -140,6 +150,22 @@ export class OrdersService {
       ),
       createdAt: order.createdAt,
     });
+  }
+
+  /** One currency for the whole order, and one the system supports. */
+  private async supportedCurrency(items: PricedItem[]): Promise<CurrencyRow> {
+    const [{ currencyId }] = items;
+    if (items.some((item) => item.currencyId !== currencyId)) {
+      throw new DomainError(ERROR_CODE.ORDER_MIXED_CURRENCIES, 'Items use different currencies');
+    }
+    const row = await this.database.dao.currencies.getById(currencyId);
+    if (!row?.isSupported) {
+      throw new DomainError(
+        ERROR_CODE.ORDER_CURRENCY_NOT_SUPPORTED,
+        `Currency ${row?.code ?? currencyId} is not supported`,
+      );
+    }
+    return row;
   }
 
   private async findEarlier(
@@ -168,7 +194,18 @@ export class OrdersService {
       if (product.unitPrice === null) {
         throw new DomainError(ERROR_CODE.INVENTORY_NOT_PRICED, `Product ${productId} has no price`);
       }
-      return { productId, quantity, unitPrice: product.unitPrice };
+      if (product.available < quantity) {
+        throw new DomainError(
+          ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK,
+          `Product ${productId} has ${product.available} available, ${quantity} requested`,
+        );
+      }
+      return {
+        productId,
+        quantity,
+        unitPrice: product.unitPrice,
+        currencyId: product.currencyId,
+      };
     });
   }
 }

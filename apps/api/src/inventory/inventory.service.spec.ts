@@ -11,6 +11,7 @@ function row(id: number, over: Record<string, unknown> = {}) {
     sku: `SKU-${id}`,
     name: `Item ${id}`,
     description: null,
+    currencyId: 3,
     quantity: 10,
     available: 10,
     reserved: 0,
@@ -30,14 +31,18 @@ function setup() {
     updateQuantity: jest.fn().mockResolvedValue(true),
     delete: jest.fn().mockResolvedValue(true),
   };
+  const currencies = {
+    getByCode: jest.fn().mockResolvedValue({ id: 3, code: 'INR', isSupported: 1 }),
+    getByIds: jest.fn().mockResolvedValue([{ id: 3, code: 'INR' }]),
+  };
   const database = {
-    dao: { inventory },
+    dao: { inventory, currencies },
     runInTransaction: jest.fn((work: (transaction: unknown) => Promise<unknown>) =>
       work(TRANSACTION),
     ),
   };
   const service = new InventoryService(database as never);
-  return { inventory, service };
+  return { inventory, currencies, service };
 }
 
 const REQUEST = { sku: 'TSHIRT-M', name: 'T-shirt', description: 'Cotton', quantity: 25 };
@@ -51,12 +56,22 @@ describe('InventoryService', () => {
         sku: 'TSHIRT-M',
         name: 'T-shirt',
         description: 'Cotton',
+        currencyId: 3,
         quantity: 25,
         available: 25,
         reserved: 0,
         createdBy: ACTOR,
         updatedBy: ACTOR,
       });
+    });
+
+    it('refuses to add an item when the currency is not supported, without writing', async () => {
+      const { inventory, currencies, service } = setup();
+      currencies.getByCode.mockResolvedValue({ id: 3, code: 'INR', isSupported: 0 });
+      await expect(service.add(ACTOR, REQUEST)).rejects.toMatchObject({
+        code: ERROR_CODE.INVENTORY_CURRENCY_NOT_SUPPORTED,
+      });
+      expect(inventory.add).not.toHaveBeenCalled();
     });
 
     it('refuses a SKU that is already in use, without writing', async () => {

@@ -166,10 +166,10 @@ describe('Customer lifecycle over HTTP', () => {
     });
 
     it('protects a route no module has declared, with no guard in any module', async () => {
-      const anonymous = await request(server).get('/orders').expect(401);
+      const anonymous = await request(server).get('/undeclared-route').expect(401);
       expect(anonymous.body.code).toBe(ERROR_CODE.AUTH_TOKEN_MISSING);
       const signedIn = await request(server)
-        .get('/orders')
+        .get('/undeclared-route')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'access-jwt'))
         .expect(404);
       expect(signedIn.body.code).toBe(ERROR_CODE.NOT_FOUND);

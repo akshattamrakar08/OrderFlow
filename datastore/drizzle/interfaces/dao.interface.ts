@@ -217,6 +217,7 @@ export interface IntegrationsDao {
 export interface CurrenciesDao {
   getByCode(code: CURRENCY_CODE, transaction?: Transaction): Promise<CurrencyRow | undefined>;
   getById(id: number, transaction?: Transaction): Promise<CurrencyRow | undefined>;
+  getByIds(ids: number[], transaction?: Transaction): Promise<CurrencyRow[]>;
 }
 
 export interface IntegrationCurrenciesDao {

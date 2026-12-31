@@ -183,14 +183,16 @@ describe('API (e2e)', () => {
     });
 
     it('is sent on a route that needs a session and is refused for having none', async () => {
-      const response = await request(server).get('/orders');
+      const response = await request(server).get('/undeclared-route');
       expect(response.status).toBe(401);
       expect(response.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
       expect(response.body.traceId).toBe(traceId);
     });
 
     it('is sent on a route that needs a session and gets one', async () => {
-      const response = await request(server).get('/orders').set('Cookie', SIGNED_IN_COOKIE);
+      const response = await request(server)
+        .get('/undeclared-route')
+        .set('Cookie', SIGNED_IN_COOKIE);
       expect(response.status).toBe(404);
       expect(response.headers[HTTP_HEADER.TRACE_ID]).toBe(traceId);
     });

@@ -84,6 +84,7 @@ describe('Orders over HTTP', () => {
         id: 5,
         status: ORDER_STATUS.PENDING,
         totalAmount: 1000,
+        currency: 'INR',
         items: [],
         createdAt: new Date('2026-12-29T10:00:00Z'),
       }),
@@ -92,7 +93,12 @@ describe('Orders over HTTP', () => {
       .get('/orders/5')
       .set('Cookie', SIGNED_IN_COOKIE)
       .expect(200);
-    expect(response.body).toMatchObject({ id: '5', status: 'PENDING', totalAmount: '1000' });
+    expect(response.body).toMatchObject({
+      id: '5',
+      status: 'PENDING',
+      totalAmount: '1000',
+      currency: 'INR',
+    });
     expect(orders.get).toHaveBeenCalledWith(5, SIGNED_IN_USER.identityId);
   });
 });

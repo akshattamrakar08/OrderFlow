@@ -394,9 +394,10 @@ describe('DAOs (integration)', () => {
   });
 
   describe('inventory optimistic lock', () => {
-    const newItem = (suffix: string, units: number) =>
+    const newItem = async (suffix: string, units: number) =>
       dao.inventory.add({
         ...by,
+        currencyId: (await dao.currencies.getByCode(CURRENCY_CODE.INR))!.id,
         sku: `${SKU_PREFIX}-${suffix}`,
         name: 'Test item',
         quantity: units,

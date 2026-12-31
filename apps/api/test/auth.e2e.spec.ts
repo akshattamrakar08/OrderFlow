@@ -60,10 +60,10 @@ describe('Sign-in and access over HTTP', () => {
 
   describe('who may call what', () => {
     it('protects a route no module has declared, with no guard in any module', async () => {
-      const anonymous = await request(server).get('/orders').expect(401);
+      const anonymous = await request(server).get('/undeclared-route').expect(401);
       expect(anonymous.body.code).toBe(ERROR_CODE.AUTH_TOKEN_MISSING);
       const signedIn = await request(server)
-        .get('/orders')
+        .get('/undeclared-route')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'access-jwt'))
         .expect(404);
       expect(signedIn.body.code).toBe(ERROR_CODE.NOT_FOUND);
@@ -81,7 +81,7 @@ describe('Sign-in and access over HTTP', () => {
     it('refuses an expired token with its own code', async () => {
       verifier.verify.mockRejectedValue(new DomainError(ERROR_CODE.AUTH_TOKEN_EXPIRED, 'expired'));
       const response = await request(server)
-        .get('/orders')
+        .get('/undeclared-route')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'old'))
         .expect(401);
       expect(response.body.code).toBe(ERROR_CODE.AUTH_TOKEN_EXPIRED);
@@ -92,7 +92,7 @@ describe('Sign-in and access over HTTP', () => {
         new DomainError(ERROR_CODE.AUTH_ACCOUNT_DISABLED, 'disabled'),
       );
       const response = await request(server)
-        .get('/orders')
+        .get('/undeclared-route')
         .set('Cookie', cookieFor(COOKIE_NAME.ACCESS_TOKEN, 'access-jwt'))
         .expect(403);
       expect(response.body.code).toBe(ERROR_CODE.AUTH_ACCOUNT_DISABLED);
@@ -108,7 +108,10 @@ describe('Sign-in and access over HTTP', () => {
     });
 
     it('reads the token only from the cookie, never from a header', async () => {
-      await request(server).get('/orders').set('Authorization', 'Bearer access-jwt').expect(401);
+      await request(server)
+        .get('/undeclared-route')
+        .set('Authorization', 'Bearer access-jwt')
+        .expect(401);
       expect(verifier.verify).not.toHaveBeenCalled();
     });
 

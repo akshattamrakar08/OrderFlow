@@ -17,6 +17,8 @@ export class InventoryResponseDto {
   @BigIntString()
   unitPrice!: number | null;
 
+  @ApiProperty({ example: 'INR', description: 'ISO 4217 code of the price.' }) currency!: string;
+
   @ApiProperty({ description: 'Units on hand: available plus reserved.' }) quantity!: number;
   @ApiProperty({ description: 'Units that can still be sold.' }) available!: number;
   @ApiProperty({ description: 'Units held for orders in progress.' }) reserved!: number;

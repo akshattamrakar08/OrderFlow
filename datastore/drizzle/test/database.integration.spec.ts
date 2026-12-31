@@ -310,6 +310,7 @@ describe('MySQL datastore (integration)', () => {
     const stock = (sku: string, units: number) => ({
       ...by,
       sku,
+      currencyId,
       name: 'Test item',
       quantity: units,
       available: units,
@@ -803,7 +804,7 @@ describe('MySQL datastore (integration)', () => {
       const sku = MARKER_SKUS[1];
       await db
         .insert(inventory)
-        .values({ ...by, sku, name: 'Last one', quantity: 1, available: 1 });
+        .values({ ...by, sku, currencyId, name: 'Last one', quantity: 1, available: 1 });
       const outcomes = await Promise.all(Array.from({ length: 20 }, () => reserveOne(sku)));
       expect(outcomes.filter(Boolean)).toHaveLength(1);
       const [row] = await db.select().from(inventory).where(eq(inventory.sku, sku));
@@ -812,7 +813,9 @@ describe('MySQL datastore (integration)', () => {
 
     it('never reserves more than the stock, whatever the demand', async () => {
       const sku = MARKER_SKUS[2];
-      await db.insert(inventory).values({ ...by, sku, name: 'Five', quantity: 5, available: 5 });
+      await db
+        .insert(inventory)
+        .values({ ...by, sku, currencyId, name: 'Five', quantity: 5, available: 5 });
       const outcomes = await Promise.all(Array.from({ length: 30 }, () => reserveOne(sku)));
       expect(outcomes.filter(Boolean)).toHaveLength(5);
       const [row] = await db.select().from(inventory).where(eq(inventory.sku, sku));

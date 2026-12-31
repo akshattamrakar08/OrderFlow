@@ -24,6 +24,9 @@ export class OrderSummaryResponseDto {
   @BigIntString()
   totalAmount!: number;
 
+  @ApiProperty({ example: 'INR', description: 'ISO 4217 code; amounts are in its minor unit.' })
+  currency!: string;
+
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 }
 
