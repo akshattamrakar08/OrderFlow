@@ -1,0 +1,86 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 0 16px -6px;
+  padding: 6px 10px 6px 4px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 72px;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+
+  &.off {
+    opacity: 0.55;
+  }
+}
+
+.main {
+  display: grid;
+  min-width: 0;
+
+  .name {
+    overflow-wrap: anywhere;
+  }
+}
+
+.picker {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+
+  .count {
+    min-width: 2.5ch;
+    font-size: 1.125rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  button:disabled {
+    opacity: 0.35;
+  }
+}
+
+.bar {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--tab-height) + var(--safe-bottom) + 12px);
+  left: 16px;
+  z-index: 25;
+  display: grid;
+  max-width: 688px;
+  margin: 0 auto;
+}
+
+.nothing {
+  margin-top: 32px;
+  text-align: center;
+}
+
+.retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+@media (min-width: 860px) {
+  .bar {
+    bottom: 24px;
+  }
+}

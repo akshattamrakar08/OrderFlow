@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import type { OrdersDao } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import { orders } from '../schema/orders.schema';
@@ -29,6 +29,33 @@ export class OrdersDrizzleDao extends BaseDao implements OrdersDao {
         .where(and(eq(orders.id, id), isNull(orders.deletedAt)))
         .limit(1);
       return row;
+    });
+  }
+
+  getByUser(
+    userIdentityId: number,
+    limit: number,
+    offset: number,
+    transaction?: Transaction,
+  ): Promise<OrderRow[]> {
+    return this.run('getByUser', { userIdentityId, limit, offset }, transaction, () =>
+      this.executor(transaction)
+        .select()
+        .from(orders)
+        .where(and(eq(orders.userIdentityId, userIdentityId), isNull(orders.deletedAt)))
+        .orderBy(desc(orders.createdAt), desc(orders.id))
+        .limit(limit)
+        .offset(offset),
+    );
+  }
+
+  countByUser(userIdentityId: number, transaction?: Transaction): Promise<number> {
+    return this.run('countByUser', { userIdentityId }, transaction, async () => {
+      const [row] = await this.executor(transaction)
+        .select({ total: count() })
+        .from(orders)
+        .where(and(eq(orders.userIdentityId, userIdentityId), isNull(orders.deletedAt)));
+      return row.total;
     });
   }
 

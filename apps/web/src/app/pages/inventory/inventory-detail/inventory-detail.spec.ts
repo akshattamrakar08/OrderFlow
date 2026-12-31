@@ -12,6 +12,7 @@ const ITEM: InventoryItem = {
   sku: 'MUG-BLUE',
   name: 'Blue mug',
   description: 'Holds 300 ml',
+  unitPrice: null,
   quantity: 12,
   available: 10,
   reserved: 2,

@@ -1,0 +1,53 @@
+<app-pull-to-refresh [busy]="refreshing()" (refresh)="reload()">
+  <div class="page">
+    <h1 class="page-title">Orders</h1>
+    <p class="page-sub">
+      @if (loading()) {
+        Your orders and their status.
+      } @else {
+        {{ total() }} {{ total() === 1 ? 'order' : 'orders' }}
+      }
+    </p>
+
+    <a class="new tap" routerLink="/orders/new">
+      <app-icon name="plus" [size]="20" /> New order
+    </a>
+
+    @if (loadError()) {
+      <div class="alert retry" role="alert">
+        <span>{{ loadError() }}</span>
+        <button appButton variant="text" (click)="reload()">Retry</button>
+      </div>
+    } @else if (loading()) {
+      <div class="list" aria-busy="true">
+        @for (n of [1, 2, 3]; track n) {
+          <app-skeleton shape="block" height="76px" />
+        }
+      </div>
+    } @else if (orders().length === 0) {
+      <p class="muted nothing">No orders yet.</p>
+    } @else {
+      <ul class="list">
+        @for (order of orders(); track order.id; let i = $index) {
+          <li animate.enter="enter-up" [style.--i]="i">
+            <a class="card row tap" [routerLink]="['/orders', order.id]">
+              <div class="main">
+                <strong>{{ order.createdAt | date: 'medium' }}</strong>
+                <span class="chip" [attr.data-status]="order.status">
+                  {{ statusLabel[order.status] }}
+                </span>
+              </div>
+              <span class="amount">{{ money(order.totalAmount) }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (hasMore()) {
+        <button class="more" appButton variant="ghost" [loading]="loadingMore()" (click)="more()">
+          Load more
+        </button>
+      }
+    }
+  </div>
+</app-pull-to-refresh>

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -15,7 +15,8 @@ import { CurrentUser } from '../users/decorators/current-user.decorator';
 import type { SessionUser } from '../users/interfaces/users.interface';
 import { AddOrderRequestDto } from './dto/add-order.request.dto';
 import { OrderIdParamDto } from './dto/order-id.param.dto';
-import { OrderResponseDto } from './dto/order.response.dto';
+import { ListOrdersQueryDto } from './dto/list-orders.query.dto';
+import { OrderPageResponseDto, OrderResponseDto } from './dto/order.response.dto';
 import { ORDER_LIMIT, ORDER_ROUTE } from './enums/orders.enum';
 import { OrdersService } from './orders.service';
 
@@ -54,6 +55,16 @@ export class OrdersController {
     @Body() body: AddOrderRequestDto,
   ): Promise<AddResponseDto> {
     return added(await this.orders.add(user.identityId, requireIdempotencyKey(key), body));
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Your orders, newest first' })
+  @ApiOkResponse({ type: OrderPageResponseDto })
+  list(
+    @CurrentUser() user: SessionUser,
+    @Query() { limit, offset }: ListOrdersQueryDto,
+  ): Promise<OrderPageResponseDto> {
+    return this.orders.list(user.identityId, limit, offset);
   }
 
   @Get(':id')

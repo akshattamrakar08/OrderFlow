@@ -62,7 +62,9 @@
             <article class="card row tap" appSwipeRow [actionsWidth]="72" (click)="open(item)">
               <div class="main">
                 <strong class="name">{{ item.name }}</strong>
-                <span class="sku muted">{{ item.sku }}</span>
+                <span class="sku muted">
+                  {{ item.sku }} · {{ item.unitPrice === null ? 'No price' : money(item.unitPrice) }}
+                </span>
                 <span class="chip" [attr.data-level]="stockLevel(item.available)">
                   {{ stockLabel[stockLevel(item.available)] }}
                 </span>

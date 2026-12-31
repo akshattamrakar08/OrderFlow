@@ -22,6 +22,8 @@ function setup() {
   const orders = {
     add: jest.fn().mockResolvedValue({ id: 10 }),
     getById: jest.fn(),
+    getByUser: jest.fn().mockResolvedValue([]),
+    countByUser: jest.fn().mockResolvedValue(0),
     getByIdempotencyKey: jest.fn().mockResolvedValue(undefined),
   };
   const orderItems = { addAll: jest.fn(), getByOrderId: jest.fn().mockResolvedValue([]) };
@@ -117,6 +119,19 @@ describe('OrdersService', () => {
         new DatabaseError(ERROR_CODE.DATABASE_DUPLICATE_ENTRY, 'orders.add', 'ER_DUP_ENTRY'),
       );
       await expect(service.add(ACTOR, KEY, REQUEST)).resolves.toBe(7);
+    });
+  });
+
+  describe('list', () => {
+    it('returns a page of the signed-in user orders', async () => {
+      const { orders, service } = setup();
+      orders.getByUser.mockResolvedValue([{ id: 11 }, { id: 10 }]);
+      orders.countByUser.mockResolvedValue(3);
+      const page = await service.list(ACTOR, 2, 0);
+      expect(orders.getByUser).toHaveBeenCalledWith(ACTOR, 2, 0);
+      expect(orders.countByUser).toHaveBeenCalledWith(ACTOR);
+      expect(page.items.map((order) => order.id)).toEqual([11, 10]);
+      expect(page).toMatchObject({ total: 3, limit: 2, offset: 0 });
     });
   });
 

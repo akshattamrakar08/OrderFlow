@@ -154,6 +154,14 @@ export interface InventoryDao {
 export interface OrdersDao {
   add(row: NewOrderRow, transaction?: Transaction): Promise<OrderRow>;
   getById(id: number, transaction?: Transaction): Promise<OrderRow | undefined>;
+  /** One user's live orders, newest first. */
+  getByUser(
+    userIdentityId: number,
+    limit: number,
+    offset: number,
+    transaction?: Transaction,
+  ): Promise<OrderRow[]>;
+  countByUser(userIdentityId: number, transaction?: Transaction): Promise<number>;
   /** Includes soft-deleted orders: a key is never used twice by one user. */
   getByIdempotencyKey(
     userIdentityId: number,
