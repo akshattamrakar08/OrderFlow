@@ -26,6 +26,8 @@ function payment(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const ORDER_CREATED_AT = new Date('2027-01-01T08:00:00.123Z');
+
 function setup() {
   const dao = {
     orders: {
@@ -35,6 +37,7 @@ function setup() {
         status: ORDER_STATUS.PENDING,
         totalAmount: 1_250,
         currencyId: 3,
+        createdAt: ORDER_CREATED_AT,
       }),
       transition: jest.fn().mockResolvedValue(true),
     },
@@ -128,14 +131,14 @@ describe('PaymentsService', () => {
       expect(dao.inventory.reserve).toHaveBeenCalledWith(1, 2, 4, USER, TRANSACTION);
       expect(dao.inventory.reserve).toHaveBeenCalledWith(2, 1, 9, USER, TRANSACTION);
       const row = dao.payments.add.mock.calls[0][0] as { expiresAt: Date; idempotencyKey: string };
-      expect(row.idempotencyKey).toBe('payment-order-10');
+      expect(row.idempotencyKey).toBe(`payment-order-10-${ORDER_CREATED_AT.getTime()}`);
       expect(row.expiresAt.getTime()).toBeGreaterThan(Date.now() + 299_000);
       expect(adapter.createPayment).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: 1_250,
           currency: 'inr',
           description: 'OrderFlow order 10',
-          idempotencyKey: 'payment-order-10',
+          idempotencyKey: `payment-order-10-${ORDER_CREATED_AT.getTime()}`,
         }),
       );
       expect(dao.payments.setProviderRef).toHaveBeenCalledWith(40, 'pi_1', USER);
@@ -315,6 +318,7 @@ describe('PaymentsService', () => {
         [PAYMENT_STATUS.REFUND_PENDING],
         PAYMENT_STATUS.REFUNDED,
         WORKER,
+        TRANSACTION,
       );
       expect(dao.inventory.sell).not.toHaveBeenCalled();
     });
@@ -348,6 +352,7 @@ describe('PaymentsService', () => {
         [PAYMENT_STATUS.REFUND_PENDING],
         PAYMENT_STATUS.REFUNDED,
         WORKER,
+        TRANSACTION,
       );
 
       dao.payments.getByStatus.mockResolvedValue([
@@ -360,6 +365,7 @@ describe('PaymentsService', () => {
         [PAYMENT_STATUS.REFUND_PENDING],
         PAYMENT_STATUS.REFUNDED,
         WORKER,
+        TRANSACTION,
       );
     });
 
@@ -399,6 +405,7 @@ describe('PaymentsService', () => {
         [PAYMENT_STATUS.REFUND_PENDING],
         PAYMENT_STATUS.REFUNDED,
         WORKER,
+        TRANSACTION,
       );
     });
   });
@@ -424,6 +431,10 @@ describe('PaymentsService', () => {
         TRANSACTION,
       );
       expect(dao.inventory.release).toHaveBeenCalledTimes(2);
+      expect(eventTypes(dao)).toEqual([
+        OUTBOX_EVENT_TYPE.PAYMENT_EXPIRED,
+        OUTBOX_EVENT_TYPE.ORDER_CANCELLED,
+      ]);
     });
 
     it('still lets go of the stock when the provider cannot cancel', async () => {
@@ -557,6 +568,49 @@ describe('PaymentsService', () => {
       await expect(service.watchStatus(USER + 1, 10)).rejects.toMatchObject({
         code: ERROR_CODE.ORDER_NOT_FOUND,
       });
+    });
+  });
+
+  describe('notification events', () => {
+    it('records that the payment started, in the same transaction as the payment', async () => {
+      const { dao, service } = setup();
+      await service.start(USER, 10);
+      expect(eventTypes(dao)).toEqual([OUTBOX_EVENT_TYPE.PAYMENT_INITIATED]);
+      expect(dao.outboxEvents.add).toHaveBeenCalledWith(
+        expect.objectContaining({ aggregateId: 10 }),
+        TRANSACTION,
+      );
+    });
+
+    it('says why the order was cancelled, so the email can', async () => {
+      const { dao, adapter, service } = setup();
+      adapter.parseEvent.mockReturnValue({ type: PAYMENT_EVENT.FAILED, providerRef: 'pi_1' });
+      dao.payments.getByProviderRef.mockResolvedValue(payment());
+      await service.handleWebhook(Buffer.from('{}'), 'sig');
+      const cancelled = dao.outboxEvents.add.mock.calls
+        .map(([row]) => row as { type: string; payload: object })
+        .find((row) => row.type === OUTBOX_EVENT_TYPE.ORDER_CANCELLED);
+      expect(cancelled?.payload).toMatchObject({ orderId: '10', reason: 'PAYMENT_FAILED' });
+    });
+
+    it('does not announce the same payment starting again', async () => {
+      const { dao, service } = setup();
+      dao.payments.getByOrderId.mockResolvedValue(payment());
+      await service.start(USER, 10);
+      expect(eventTypes(dao)).toEqual([]);
+    });
+
+    it('says the money went back, once, when the refund is recorded', async () => {
+      const { dao, adapter, service } = setup();
+      adapter.parseEvent.mockReturnValue({ type: PAYMENT_EVENT.REFUNDED, providerRef: 'pi_1' });
+      dao.payments.getByProviderRef.mockResolvedValue(payment());
+      await service.handleWebhook(Buffer.from('{}'), 'sig');
+      expect(eventTypes(dao)).toEqual([OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED]);
+
+      dao.outboxEvents.add.mockClear();
+      dao.payments.transition.mockResolvedValue(false);
+      await service.handleWebhook(Buffer.from('{}'), 'sig');
+      expect(eventTypes(dao)).toEqual([]);
     });
   });
 });

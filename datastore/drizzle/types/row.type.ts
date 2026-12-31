@@ -7,6 +7,8 @@ import type { integrations } from '../schema/integrations.schema';
 import type { inventory } from '../schema/inventory.schema';
 import type { orderItems } from '../schema/order-items.schema';
 import type { orders } from '../schema/orders.schema';
+import type { notificationTemplates } from '../schema/notification-templates.schema';
+import type { outboxEventLogs } from '../schema/outbox-event-logs.schema';
 import type { outboxEvents } from '../schema/outbox-events.schema';
 import type { integrationUserMappings } from '../schema/integration-user-mappings.schema';
 import type { payments } from '../schema/payments.schema';
@@ -14,7 +16,6 @@ import type { processedMessages } from '../schema/processed-messages.schema';
 import type { systemUsers } from '../schema/system-users.schema';
 import type { userIdentities } from '../schema/user-identities.schema';
 import type { userIdentityAssociations } from '../schema/user-identity-associations.schema';
-import type { workflowInstances } from '../schema/workflow-instances.schema';
 
 // Plain row shapes (select) and insert shapes, one pair per table.
 // Apps depend on these names only; they must exist in any replacement ORM folder.
@@ -45,11 +46,14 @@ export type NewPaymentRow = typeof payments.$inferInsert;
 export type OutboxEventRow = typeof outboxEvents.$inferSelect;
 export type NewOutboxEventRow = typeof outboxEvents.$inferInsert;
 
+export type NotificationTemplateRow = typeof notificationTemplates.$inferSelect;
+export type NewNotificationTemplateRow = typeof notificationTemplates.$inferInsert;
+
+export type OutboxEventLogRow = typeof outboxEventLogs.$inferSelect;
+export type NewOutboxEventLogRow = typeof outboxEventLogs.$inferInsert;
+
 export type ProcessedMessageRow = typeof processedMessages.$inferSelect;
 export type NewProcessedMessageRow = typeof processedMessages.$inferInsert;
-
-export type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
-export type NewWorkflowInstanceRow = typeof workflowInstances.$inferInsert;
 
 export type CustomerRow = typeof customers.$inferSelect;
 export type NewCustomerRow = typeof customers.$inferInsert;

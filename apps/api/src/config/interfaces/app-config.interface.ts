@@ -47,6 +47,14 @@ export interface AppConfig {
       domain?: string;
     };
   };
+  notifications: {
+    /** How often the outbox is read and its events turned into emails; 0 turns it off. */
+    pollIntervalSeconds: number;
+    /** Where the web app is, for the links in emails. */
+    webBaseUrl: string;
+    /** The sending account. Without it no email is sent and events wait in the outbox. */
+    email?: { user: string; password: string; fromName: string };
+  };
   payments: {
     /** How long stock stays held for a customer who is paying; after that it goes back on sale. */
     reservationTtlSeconds: number;

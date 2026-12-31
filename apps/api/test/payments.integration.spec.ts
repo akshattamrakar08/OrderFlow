@@ -18,6 +18,7 @@ import { DrizzleDatabaseConnection } from '../../../datastore/drizzle/client';
 import { inventory } from '../../../datastore/drizzle/schema/inventory.schema';
 import { orderItems } from '../../../datastore/drizzle/schema/order-items.schema';
 import { orders } from '../../../datastore/drizzle/schema/orders.schema';
+import { outboxEventLogs } from '../../../datastore/drizzle/schema/outbox-event-logs.schema';
 import { outboxEvents } from '../../../datastore/drizzle/schema/outbox-events.schema';
 import { payments } from '../../../datastore/drizzle/schema/payments.schema';
 import { AppModule } from '../src/app.module';
@@ -100,6 +101,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
   }
 
   beforeAll(async () => {
+    process.env.OUTBOX_POLL_INTERVAL_SECONDS = '0';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PAYMENT_ADAPTER)
       .useValue(adapter)
@@ -123,6 +125,17 @@ describe('payments (integration: real MySQL, fake provider)', () => {
   afterAll(async () => {
     try {
       if (orderIds.length > 0) {
+        const eventIds = (
+          await connection.db
+            .select({ id: outboxEvents.id })
+            .from(outboxEvents)
+            .where(inArray(outboxEvents.aggregateId, orderIds))
+        ).map((row) => row.id);
+        if (eventIds.length > 0) {
+          await connection.db
+            .delete(outboxEventLogs)
+            .where(inArray(outboxEventLogs.outboxEventId, eventIds));
+        }
         await connection.db.delete(outboxEvents).where(inArray(outboxEvents.aggregateId, orderIds));
         await connection.db.delete(payments).where(inArray(payments.orderId, orderIds));
         await connection.db.delete(orderItems).where(inArray(orderItems.orderId, orderIds));
@@ -148,7 +161,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
     expect(await paymentOf(orderId)).toMatchObject({
       status: PAYMENT_STATUS.PENDING,
       amount: 20_000,
-      idempotencyKey: `payment-order-${orderId}`,
+      idempotencyKey: `payment-order-${orderId}-${(await database.dao.orders.getById(orderId))!.createdAt.getTime()}`,
     });
   });
 
@@ -169,6 +182,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
       [
         OUTBOX_EVENT_TYPE.ORDER_CONFIRMED,
         OUTBOX_EVENT_TYPE.ORDER_CREATED,
+        OUTBOX_EVENT_TYPE.PAYMENT_INITIATED,
         OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED,
       ].sort(),
     );
@@ -205,6 +219,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
     expect(await paymentOf(orderId)).toMatchObject({ status: PAYMENT_STATUS.EXPIRED });
     expect((await database.dao.orders.getById(orderId))!.status).toBe(ORDER_STATUS.CANCELLED);
     expect(await item(productId)).toMatchObject({ available: 4, reserved: 0 });
+    expect(await eventTypes(orderId)).toContain(OUTBOX_EVENT_TYPE.PAYMENT_EXPIRED);
     await expect(service.start(actorId, orderId)).rejects.toMatchObject({
       code: ERROR_CODE.PAYMENT_EXPIRED,
     });
@@ -226,6 +241,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
 
     expect(adapter.refund).toHaveBeenCalledWith(providerRef, `refund-payment-${id}`);
     expect(await paymentOf(orderId)).toMatchObject({ status: PAYMENT_STATUS.REFUNDED });
+    expect(await eventTypes(orderId)).toContain(OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED);
     expect(await item(productId)).toMatchObject({ available: 2, reserved: 0, quantity: 2 });
   });
 
@@ -245,5 +261,41 @@ describe('payments (integration: real MySQL, fake provider)', () => {
       (refused.reason as { code: number }).code,
     );
     expect(await item(productId)).toMatchObject({ available: 0, reserved: 1 });
+  });
+
+  describe('outbox queue', () => {
+    it('hands out each event once, oldest first, and gives up after repeated failures', async () => {
+      const productId = await product(5);
+      const orderId = await order(productId, 1);
+      const { outboxEvents: queue } = database.dao;
+      const mine = async (maxAttempts = 5) =>
+        (await queue.getPending(1_000, maxAttempts)).filter((row) => row.aggregateId === orderId);
+
+      const [created] = await mine();
+      expect(created.type).toBe(OUTBOX_EVENT_TYPE.ORDER_CREATED);
+
+      await queue.recordFailure(created.id, actorId);
+      await queue.recordFailure(created.id, actorId);
+      expect((await mine())[0]).toMatchObject({ id: created.id, attempts: 2 });
+      expect(await mine(2)).toHaveLength(0);
+
+      await database.dao.outboxEventLogs.add({
+        outboxEventId: created.id,
+        channel: 'EMAIL' as never,
+        status: 'FAILED' as never,
+        attempt: 1,
+        detail: 'smtp down',
+        durationMs: 5,
+        createdBy: actorId,
+        updatedBy: actorId,
+      });
+      expect(await database.dao.outboxEventLogs.getByEvent(created.id)).toMatchObject([
+        { channel: 'EMAIL', status: 'FAILED', attempt: 1, detail: 'smtp down', durationMs: 5 },
+      ]);
+
+      expect(await queue.markPublished(created.id, actorId)).toBe(true);
+      expect(await queue.markPublished(created.id, actorId)).toBe(false);
+      expect(await mine()).toHaveLength(0);
+    });
   });
 });

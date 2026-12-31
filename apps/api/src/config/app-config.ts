@@ -15,6 +15,9 @@ const DEFAULT_METRICS_PORT = 9464;
 const DEFAULT_AWS_REGION = 'us-east-1';
 const DEFAULT_RESERVATION_TTL_SECONDS = 300;
 const DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS = 30;
+const DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS = 5;
+const DEFAULT_EMAIL_FROM_NAME = 'OrderFlow';
+const DEFAULT_WEB_BASE_URL = 'http://localhost:4200';
 
 const positiveInt = z.coerce.number().int().positive();
 const nonNegativeInt = z.coerce.number().int().min(0);
@@ -27,6 +30,11 @@ const booleanStringDefaultTrue = z
   .default('true')
   .transform((value) => value === 'true');
 const requiredString = z.string().min(1);
+/** An empty value in `.env` (`NAME=`) means the setting is not set. */
+const optionalString = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  requiredString.optional(),
+);
 
 const envSchema = z.object({
   [ENV_VAR.PORT]: positiveInt.default(DEFAULT_PORT),
@@ -55,17 +63,24 @@ const envSchema = z.object({
   [ENV_VAR.COGNITO_AUTO_CONFIRM]: booleanString,
   [ENV_VAR.COOKIE_SECURE]: booleanStringDefaultTrue,
   [ENV_VAR.COOKIE_SAME_SITE]: z.enum(COOKIE_SAME_SITE).default(COOKIE_SAME_SITE.STRICT),
-  [ENV_VAR.COOKIE_DOMAIN]: requiredString.optional(),
-  [ENV_VAR.TLS_KEY_PATH]: requiredString.optional(),
-  [ENV_VAR.TLS_CERT_PATH]: requiredString.optional(),
+  [ENV_VAR.COOKIE_DOMAIN]: optionalString,
+  [ENV_VAR.TLS_KEY_PATH]: optionalString,
+  [ENV_VAR.TLS_CERT_PATH]: optionalString,
   [ENV_VAR.PAYMENT_PROVIDER]: z.enum(INTEGRATION_PROVIDER),
   [ENV_VAR.RESERVATION_TTL_SECONDS]: positiveInt.default(DEFAULT_RESERVATION_TTL_SECONDS),
   [ENV_VAR.PAYMENT_SWEEP_INTERVAL_SECONDS]: nonNegativeInt.default(
     DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS,
   ),
-  [ENV_VAR.STRIPE_SECRET_KEY]: requiredString.optional(),
-  [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: requiredString.optional(),
-  [ENV_VAR.STRIPE_WEBHOOK_SECRET]: requiredString.optional(),
+  [ENV_VAR.STRIPE_SECRET_KEY]: optionalString,
+  [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: optionalString,
+  [ENV_VAR.STRIPE_WEBHOOK_SECRET]: optionalString,
+  [ENV_VAR.EMAIL_USER]: optionalString,
+  [ENV_VAR.EMAIL_APP_PASSWORD]: optionalString,
+  [ENV_VAR.EMAIL_FROM_NAME]: requiredString.default(DEFAULT_EMAIL_FROM_NAME),
+  [ENV_VAR.WEB_BASE_URL]: z.url().default(DEFAULT_WEB_BASE_URL),
+  [ENV_VAR.OUTBOX_POLL_INTERVAL_SECONDS]: nonNegativeInt.default(
+    DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS,
+  ),
 });
 
 /** Validates the environment once at startup and fails fast, listing every problem. */
@@ -76,6 +91,14 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       {
         message: `${ENV_VAR.TLS_KEY_PATH} and ${ENV_VAR.TLS_CERT_PATH} must be set together`,
         path: [ENV_VAR.TLS_KEY_PATH],
+      },
+    )
+    .refine(
+      (values) =>
+        Boolean(values[ENV_VAR.EMAIL_USER]) === Boolean(values[ENV_VAR.EMAIL_APP_PASSWORD]),
+      {
+        message: `${ENV_VAR.EMAIL_USER} and ${ENV_VAR.EMAIL_APP_PASSWORD} must be set together`,
+        path: [ENV_VAR.EMAIL_USER],
       },
     )
     .superRefine((values, context) => {
@@ -147,6 +170,18 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
         [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: values[ENV_VAR.STRIPE_PUBLISHABLE_KEY],
         [ENV_VAR.STRIPE_WEBHOOK_SECRET]: values[ENV_VAR.STRIPE_WEBHOOK_SECRET],
       },
+    },
+    notifications: {
+      pollIntervalSeconds: values[ENV_VAR.OUTBOX_POLL_INTERVAL_SECONDS],
+      webBaseUrl: values[ENV_VAR.WEB_BASE_URL].replace(/\/+$/, ''),
+      email:
+        values[ENV_VAR.EMAIL_USER] && values[ENV_VAR.EMAIL_APP_PASSWORD]
+          ? {
+              user: values[ENV_VAR.EMAIL_USER],
+              password: values[ENV_VAR.EMAIL_APP_PASSWORD],
+              fromName: values[ENV_VAR.EMAIL_FROM_NAME],
+            }
+          : undefined,
     },
     tls:
       values[ENV_VAR.TLS_KEY_PATH] && values[ENV_VAR.TLS_CERT_PATH]
