@@ -1,6 +1,7 @@
 import { BEHAVIOUR_TYPE } from '@datastore';
 import { CUSTOMER_ROUTE } from '../customers/enums/customers.enum';
 import { SWAGGER_ROUTE } from '../common/enums/api.enum';
+import { PAYMENT_ROUTE } from '../payments/enums/payments.enum';
 import { HEALTH_ROUTE } from '../health/enums/health.enum';
 import { AUTH_ROUTE } from '../users/enums/auth.enum';
 import type { AccessRule } from './access-rule.interface';
@@ -18,6 +19,12 @@ export const DEFAULT_ACCESS_RULES: AccessRule[] = [
   { path: route(SWAGGER_ROUTE.DOCS), match: ROUTE_MATCH.PREFIX, mode: ACCESS_MODE.PUBLIC },
   {
     path: route(AUTH_ROUTE.BASE),
+    match: ROUTE_MATCH.PREFIX,
+    methods: POST,
+    mode: ACCESS_MODE.PUBLIC,
+  },
+  {
+    path: route(PAYMENT_ROUTE.BASE, PAYMENT_ROUTE.WEBHOOKS),
     match: ROUTE_MATCH.PREFIX,
     methods: POST,
     mode: ACCESS_MODE.PUBLIC,

@@ -14,6 +14,7 @@ async function bootstrap(): Promise<void> {
   const { tls } = loadAppConfig(process.env);
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
+    rawBody: true, // payment provider signatures are checked against the exact bytes sent
     ...(tls && {
       httpsOptions: { key: readFileSync(tls.keyPath), cert: readFileSync(tls.certPath) },
     }),

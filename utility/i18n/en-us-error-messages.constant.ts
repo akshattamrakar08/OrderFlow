@@ -66,4 +66,11 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
   [ERROR_CODE.INVENTORY_NOT_PRICED]: 'This item has no price yet and cannot be ordered.',
 
   [ERROR_CODE.PAYMENT_FAILED]: 'The payment could not be completed.',
+  [ERROR_CODE.PAYMENT_NOT_FOUND]: 'Payment not found.',
+  [ERROR_CODE.PAYMENT_ORDER_NOT_PAYABLE]: 'This order cannot be paid.',
+  [ERROR_CODE.PAYMENT_STOCK_CHANGED]: 'Stock changed while starting the payment. Please try again.',
+  [ERROR_CODE.PAYMENT_EXPIRED]: 'The time to pay has run out. Please place the order again.',
+  [ERROR_CODE.PAYMENT_PROVIDER_UNAVAILABLE]:
+    'The payment service is not available. Please try again.',
+  [ERROR_CODE.PAYMENT_WEBHOOK_INVALID]: 'The payment notification could not be verified.',
 };

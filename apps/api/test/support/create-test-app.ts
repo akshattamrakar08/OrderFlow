@@ -7,6 +7,7 @@ import { ACCESS_MODE, ACCESS_TOKEN, ROUTE_MATCH } from '../../src/access/access.
 import type { AccessRule } from '../../src/access/access-rule.interface';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
+import { ENV_VAR } from '../../src/common/enums/runtime.enum';
 import { CONFIG_TOKEN, COOKIE_SAME_SITE } from '../../src/config/enums/config.enum';
 import { AppConfig } from '../../src/config/interfaces/app-config.interface';
 import { DATASTORE_TOKEN } from '../../src/datastore/enums/datastore.enum';
@@ -54,7 +55,16 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     },
     database: { host: 'unused', port: 1, user: 'u', password: 'p', database: 'd', poolSize: 1 },
     cache: { driver: CACHE_DRIVER.REDIS_PROTOCOL, host: 'unused', port: 1 },
-    payments: { reservationTtlSeconds: 300, provider: INTEGRATION_PROVIDER.STRIPE, secrets: {} },
+    payments: {
+      reservationTtlSeconds: 300,
+      sweepIntervalSeconds: 0,
+      provider: INTEGRATION_PROVIDER.STRIPE,
+      secrets: {
+        [ENV_VAR.STRIPE_SECRET_KEY]: 'sk_test_x',
+        [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: 'pk_test_x',
+        [ENV_VAR.STRIPE_WEBHOOK_SECRET]: 'whsec_x',
+      },
+    },
     auth: {
       cognito: {
         region: 'us-east-1',
@@ -86,7 +96,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   }
   const moduleRef = await builder.compile();
 
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication({ rawBody: true });
   configureApp(app);
   await app.init();
   return { app, database, cache };

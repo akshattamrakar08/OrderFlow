@@ -14,6 +14,7 @@ const DEFAULT_METRICS_HOST = '127.0.0.1';
 const DEFAULT_METRICS_PORT = 9464;
 const DEFAULT_AWS_REGION = 'us-east-1';
 const DEFAULT_RESERVATION_TTL_SECONDS = 300;
+const DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS = 30;
 
 const positiveInt = z.coerce.number().int().positive();
 const nonNegativeInt = z.coerce.number().int().min(0);
@@ -59,6 +60,9 @@ const envSchema = z.object({
   [ENV_VAR.TLS_CERT_PATH]: requiredString.optional(),
   [ENV_VAR.PAYMENT_PROVIDER]: z.enum(INTEGRATION_PROVIDER),
   [ENV_VAR.RESERVATION_TTL_SECONDS]: positiveInt.default(DEFAULT_RESERVATION_TTL_SECONDS),
+  [ENV_VAR.PAYMENT_SWEEP_INTERVAL_SECONDS]: nonNegativeInt.default(
+    DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS,
+  ),
   [ENV_VAR.STRIPE_SECRET_KEY]: requiredString.optional(),
   [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: requiredString.optional(),
   [ENV_VAR.STRIPE_WEBHOOK_SECRET]: requiredString.optional(),
@@ -136,6 +140,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
     },
     payments: {
       reservationTtlSeconds: values[ENV_VAR.RESERVATION_TTL_SECONDS],
+      sweepIntervalSeconds: values[ENV_VAR.PAYMENT_SWEEP_INTERVAL_SECONDS],
       provider: values[ENV_VAR.PAYMENT_PROVIDER],
       secrets: {
         [ENV_VAR.STRIPE_SECRET_KEY]: values[ENV_VAR.STRIPE_SECRET_KEY],
