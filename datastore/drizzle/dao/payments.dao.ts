@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
 import type { PAYMENT_STATUS } from '../../enums/database.enum';
 import type { PaymentsDao } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
+import { orders } from '../schema/orders.schema';
 import { payments } from '../schema/payments.schema';
 import type { NewPaymentRow, PaymentRow } from '../types/row.type';
 import type { Transaction } from '../types/transaction.type';
@@ -42,6 +43,36 @@ export class PaymentsDrizzleDao extends BaseDao implements PaymentsDao {
       and(eq(payments.orderId, orderId), isNull(payments.deletedAt)),
       transaction,
     );
+  }
+
+  getByUser(
+    userIdentityId: number,
+    limit: number,
+    offset: number,
+    transaction?: Transaction,
+  ): Promise<PaymentRow[]> {
+    return this.run('getByUser', { userIdentityId, limit, offset }, transaction, async () => {
+      const rows = await this.executor(transaction)
+        .select({ payment: payments })
+        .from(payments)
+        .innerJoin(orders, eq(orders.id, payments.orderId))
+        .where(and(eq(orders.userIdentityId, userIdentityId), isNull(payments.deletedAt)))
+        .orderBy(desc(payments.createdAt), desc(payments.id))
+        .limit(limit)
+        .offset(offset);
+      return rows.map((row) => row.payment);
+    });
+  }
+
+  countByUser(userIdentityId: number, transaction?: Transaction): Promise<number> {
+    return this.run('countByUser', { userIdentityId }, transaction, async () => {
+      const [row] = await this.executor(transaction)
+        .select({ total: count() })
+        .from(payments)
+        .innerJoin(orders, eq(orders.id, payments.orderId))
+        .where(and(eq(orders.userIdentityId, userIdentityId), isNull(payments.deletedAt)));
+      return row.total;
+    });
   }
 
   getByProviderRef(

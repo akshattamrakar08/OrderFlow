@@ -1,0 +1,52 @@
+<app-pull-to-refresh [busy]="paged.refreshing()" (refresh)="paged.reload()">
+  <div class="page">
+    <h1 class="t-title">Payments</h1>
+    <p class="muted">
+      @if (paged.loading()) {
+        What you have paid for.
+      } @else {
+        {{ paged.total() }} {{ paged.total() === 1 ? 'payment' : 'payments' }}
+      }
+    </p>
+
+    <app-list-state
+      [loading]="paged.loading()"
+      [error]="paged.loadError()"
+      [empty]="paged.items().length === 0"
+      (retry)="paged.reload()"
+    >
+      <ng-container ngProjectAs="[empty]">
+        <img src="img/empty-orders.svg" alt="" width="240" height="180" />
+        <p class="muted">No payments yet.</p>
+      </ng-container>
+      <ul class="list">
+        @for (payment of paged.items(); track payment.id; let i = $index) {
+          <li animate.enter="enter-up" [style.--i]="i">
+            <a class="card row press" appSpotlight [routerLink]="['/orders', payment.orderId]">
+              <div class="main">
+                <strong>{{ payment.createdAt | date: 'medium' }}</strong>
+                <span class="chip" [attr.data-level]="statusLevel[payment.status]">
+                  {{ statusLabel[payment.status] }}
+                </span>
+                <small class="muted">Order {{ payment.orderId }}</small>
+              </div>
+              <span class="amount">{{ payment.currency }} {{ money(payment.amount) }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (paged.hasMore()) {
+        <button
+          class="more"
+          appButton
+          variant="ghost"
+          [loading]="paged.loadingMore()"
+          (click)="paged.more()"
+        >
+          Load more
+        </button>
+      }
+    </app-list-state>
+  </div>
+</app-pull-to-refresh>

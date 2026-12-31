@@ -17,4 +17,5 @@ export enum API_PATH {
   ADDRESSES = '/customers/me/addresses',
   INVENTORY = '/inventory',
   ORDERS = '/orders',
+  PAYMENTS = '/payments',
 }

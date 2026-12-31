@@ -61,4 +61,55 @@ describe('StripePaymentAdapter', () => {
       expect.objectContaining({ code: ERROR_CODE.PAYMENT_WEBHOOK_INVALID }),
     );
   });
+
+  describe('customers and saved cards', () => {
+    function withStripe(fake: object): StripePaymentAdapter {
+      const own = new StripePaymentAdapter('sk_test_x', SECRET);
+      Object.assign(own, { stripe: fake });
+      return own;
+    }
+
+    it('keeps only what identifies a card, never more', async () => {
+      const list = jest.fn().mockResolvedValue({
+        data: [
+          {
+            id: 'pm_1',
+            card: { brand: 'visa', last4: '4242', exp_month: 4, exp_year: 2036, fingerprint: 'x' },
+          },
+          { id: 'pm_2', card: null },
+        ],
+      });
+      const own = withStripe({ customers: { listPaymentMethods: list } });
+      expect(await own.listMethods('cus_1')).toEqual([
+        { id: 'pm_1', brand: 'visa', last4: '4242', expiryMonth: 4, expiryYear: 2036 },
+      ]);
+      expect(list).toHaveBeenCalledWith('cus_1', expect.objectContaining({ type: 'card' }));
+    });
+
+    it('makes one customer per user, with the same key every time', async () => {
+      const create = jest.fn().mockResolvedValue({ id: 'cus_9' });
+      const own = withStripe({ customers: { create } });
+      expect(await own.ensureCustomer(5)).toBe('cus_9');
+      expect(create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ idempotencyKey: 'customer-user-5' }),
+      );
+    });
+
+    it('lets the form save a new card but not show saved ones twice', async () => {
+      const create = jest.fn().mockResolvedValue({ client_secret: 'cuss_x' });
+      const own = withStripe({ customerSessions: { create } });
+      expect(await own.createCustomerSession('cus_1')).toBe('cuss_x');
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          components: {
+            payment_element: {
+              enabled: true,
+              features: { payment_method_save: 'enabled', payment_method_redisplay: 'disabled' },
+            },
+          },
+        }),
+      );
+    });
+  });
 });

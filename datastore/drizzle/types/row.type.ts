@@ -8,6 +8,7 @@ import type { inventory } from '../schema/inventory.schema';
 import type { orderItems } from '../schema/order-items.schema';
 import type { orders } from '../schema/orders.schema';
 import type { outboxEvents } from '../schema/outbox-events.schema';
+import type { integrationUserMappings } from '../schema/integration-user-mappings.schema';
 import type { payments } from '../schema/payments.schema';
 import type { processedMessages } from '../schema/processed-messages.schema';
 import type { systemUsers } from '../schema/system-users.schema';
@@ -36,6 +37,8 @@ export type NewIntegrationCurrencyRow = typeof integrationCurrencies.$inferInser
 export type IntegrationRow = typeof integrations.$inferSelect;
 export type NewIntegrationRow = typeof integrations.$inferInsert;
 
+export type IntegrationUserMappingRow = typeof integrationUserMappings.$inferSelect;
+export type NewIntegrationUserMappingRow = typeof integrationUserMappings.$inferInsert;
 export type PaymentRow = typeof payments.$inferSelect;
 export type NewPaymentRow = typeof payments.$inferInsert;
 

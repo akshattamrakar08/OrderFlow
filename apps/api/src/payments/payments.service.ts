@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { concat, finalize, Observable, of, ReplaySubject, takeWhile } from 'rxjs';
 import type { DatabaseConnection, PaymentRow, Transaction } from '@datastore';
 import {
   DatabaseError,
@@ -15,14 +16,22 @@ import { CONFIG_TOKEN } from '../config/enums/config.enum';
 import type { AppConfig } from '../config/interfaces/app-config.interface';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { SystemActorService } from '../users/system-actor.service';
-import { PaymentResponseDto, StartPaymentResponseDto } from './dto/payment.dto';
+import {
+  PaymentPageResponseDto,
+  PaymentResponseDto,
+  PaymentSummaryResponseDto,
+  SavedMethodsResponseDto,
+  StartPaymentResponseDto,
+} from './dto/payment.dto';
 import {
   PAYMENT_ADAPTER,
   PAYMENT_EVENT,
   PAYMENT_KEY_PREFIX,
+  PAYMENT_LIST_LIMIT,
   PAYMENT_SWEEP,
 } from './enums/payments.enum';
 import type { PaymentAdapter } from './interfaces/payment-adapter.interface';
+import { PaymentStatusFeed } from './payment-status-feed.service';
 
 /** Reading the stock row and reserving it can lose a race; this many tries before giving up. */
 const RESERVE_ATTEMPTS = 3;
@@ -37,6 +46,7 @@ export class PaymentsService {
     @Inject(CONFIG_TOKEN.APP_CONFIG) private readonly config: AppConfig,
     @Inject(PAYMENT_ADAPTER) private readonly adapter: PaymentAdapter,
     private readonly actors: SystemActorService,
+    private readonly feed: PaymentStatusFeed,
   ) {}
 
   /**
@@ -48,7 +58,7 @@ export class PaymentsService {
     const order = await this.ownedOrder(actorId, orderId);
     const existing = await this.database.dao.payments.getByOrderId(orderId);
     if (existing) {
-      return this.resume(existing);
+      return this.resume(existing, actorId);
     }
     if (order.status !== ORDER_STATUS.PENDING) {
       throw new DomainError(
@@ -82,7 +92,7 @@ export class PaymentsService {
         // A second start for this order won the race: answer with its payment.
         const winner = await payments.getByOrderId(orderId);
         if (winner) {
-          return this.resume(winner);
+          return this.resume(winner, actorId);
         }
       }
       throw error;
@@ -97,6 +107,40 @@ export class PaymentsService {
       throw new DomainError(ERROR_CODE.PAYMENT_NOT_FOUND, 'Payment not found');
     }
     return this.describe(payment, new PaymentResponseDto());
+  }
+
+  /** What a customer has saved, to pick from when paying. Empty until they have paid once. */
+  async listMethods(actorId: number): Promise<SavedMethodsResponseDto> {
+    const integration = await this.integration();
+    const customer = await this.database.dao.integrationUserMappings.getByUser(
+      actorId,
+      integration.id,
+    );
+    if (!customer) {
+      return { items: [] };
+    }
+    const items = await this.providerCall(() => this.adapter.listMethods(customer.providerRef));
+    return { items };
+  }
+
+  async list(
+    actorId: number,
+    limit: number = PAYMENT_LIST_LIMIT.DEFAULT,
+    offset = 0,
+  ): Promise<PaymentPageResponseDto> {
+    const { payments } = this.database.dao;
+    const [rows, total] = await Promise.all([
+      payments.getByUser(actorId, limit, offset),
+      payments.countByUser(actorId),
+    ]);
+    const items = await Promise.all(
+      rows.map(async (row) =>
+        Object.assign(await this.describe(row, new PaymentSummaryResponseDto()), {
+          createdAt: row.createdAt,
+        }),
+      ),
+    );
+    return { items, total, limit, offset };
   }
 
   /** The provider's notification: verified, then applied once however often it is repeated. */
@@ -132,6 +176,30 @@ export class PaymentsService {
         );
         break;
     }
+    await this.announce(payment.id);
+  }
+
+  /**
+   * The status of an order's payment now and every time it changes, ending once it is final.
+   * Listening starts before the current status is read, so a change in between is not lost.
+   */
+  async watchStatus(actorId: number, orderId: number): Promise<Observable<PAYMENT_STATUS>> {
+    await this.ownedOrder(actorId, orderId);
+    const missed = new ReplaySubject<PAYMENT_STATUS>();
+    const listening = this.feed.watch(orderId).subscribe(missed);
+    try {
+      const payment = await this.database.dao.payments.getByOrderId(orderId);
+      if (!payment) {
+        throw new DomainError(ERROR_CODE.PAYMENT_NOT_FOUND, 'Payment not found');
+      }
+      return concat(of(payment.status), missed).pipe(
+        takeWhile((status) => status === PAYMENT_STATUS.PENDING, true),
+        finalize(() => listening.unsubscribe()),
+      );
+    } catch (error) {
+      listening.unsubscribe();
+      throw error;
+    }
   }
 
   /** Lets go of stock whose time ran out and asks the provider to drop the unpaid payment. */
@@ -149,6 +217,7 @@ export class PaymentsService {
     for (const payment of due) {
       await this.cancelAtProvider(payment);
       await this.giveUp(payment, PAYMENT_STATUS.EXPIRED, actorId);
+      await this.announce(payment.id);
     }
     return due.length;
   }
@@ -163,6 +232,38 @@ export class PaymentsService {
       await this.refund(payment);
     }
     return waiting.length;
+  }
+
+  private async announce(paymentId: number): Promise<void> {
+    const current = await this.database.dao.payments.getById(paymentId);
+    if (current) {
+      this.feed.publish(current.orderId, current.status);
+    }
+  }
+
+  /** The user's customer at the provider, made the first time it is needed. */
+  private async customerRef(userIdentityId: number): Promise<string> {
+    const { integrationUserMappings } = this.database.dao;
+    const integration = await this.integration();
+    const known = await integrationUserMappings.getByUser(userIdentityId, integration.id);
+    if (known) {
+      return known.providerRef;
+    }
+    const providerRef = await this.providerCall(() => this.adapter.ensureCustomer(userIdentityId));
+    try {
+      await integrationUserMappings.add({
+        userIdentityId,
+        integrationId: integration.id,
+        providerRef,
+        createdBy: userIdentityId,
+        updatedBy: userIdentityId,
+      });
+    } catch (error) {
+      if (!(error instanceof DatabaseError && error.code === ERROR_CODE.DATABASE_DUPLICATE_ENTRY)) {
+        throw error;
+      }
+    }
+    return providerRef;
   }
 
   private async ownedOrder(actorId: number, orderId: number) {
@@ -188,7 +289,7 @@ export class PaymentsService {
   }
 
   /** The same payment again: what it is now, with the secret while it can still be paid. */
-  private async resume(payment: PaymentRow): Promise<StartPaymentResponseDto> {
+  private async resume(payment: PaymentRow, actorId: number): Promise<StartPaymentResponseDto> {
     if (payment.status !== PAYMENT_STATUS.PENDING) {
       throw new DomainError(
         payment.status === PAYMENT_STATUS.EXPIRED
@@ -214,7 +315,7 @@ export class PaymentsService {
     const clientSecret = await this.providerCall(() =>
       this.adapter.getClientSecret(payment.providerRef as string),
     );
-    return this.present(payment, clientSecret);
+    return this.present(payment, clientSecret, actorId);
   }
 
   /**
@@ -299,6 +400,7 @@ export class PaymentsService {
     providerCurrency: string,
     actorId: number,
   ): Promise<StartPaymentResponseDto> {
+    const customerRef = await this.customerRef(actorId);
     const created = await this.providerCall(() =>
       this.adapter.createPayment({
         amount: payment.amount,
@@ -307,10 +409,15 @@ export class PaymentsService {
         orderId: payment.orderId,
         description: `${PAYMENT_DESCRIPTION_PREFIX}${payment.orderId}`,
         idempotencyKey: payment.idempotencyKey,
+        customerRef,
       }),
     );
     await this.database.dao.payments.setProviderRef(payment.id, created.providerRef, actorId);
-    return this.present({ ...payment, providerRef: created.providerRef }, created.clientSecret);
+    return this.present(
+      { ...payment, providerRef: created.providerRef },
+      created.clientSecret,
+      actorId,
+    );
   }
 
   private async providerCall<T>(call: () => Promise<T>): Promise<T> {
@@ -328,9 +435,13 @@ export class PaymentsService {
   private async present(
     payment: PaymentRow,
     clientSecret: string,
+    actorId: number,
   ): Promise<StartPaymentResponseDto> {
     const response = await this.describe(payment, new StartPaymentResponseDto());
     response.clientSecret = clientSecret;
+    response.customerSessionSecret = await this.providerCall(async () =>
+      this.adapter.createCustomerSession(await this.customerRef(actorId)),
+    );
     response.publishableKey = this.config.payments.secrets[ENV_VAR.STRIPE_PUBLISHABLE_KEY] ?? '';
     return response;
   }

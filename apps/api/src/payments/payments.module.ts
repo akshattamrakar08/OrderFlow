@@ -7,6 +7,7 @@ import { SystemActorService } from '../users/system-actor.service';
 import { PAYMENT_ADAPTER } from './enums/payments.enum';
 import { createPaymentAdapter } from './payment-adapter.factory';
 import { PaymentWebhooksController } from './payment-webhooks.controller';
+import { PaymentStatusFeed } from './payment-status-feed.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { PaymentsSweeper } from './payments-sweeper.service';
@@ -21,6 +22,7 @@ import { PaymentsSweeper } from './payments-sweeper.service';
       useFactory: (config: AppConfig) => createPaymentAdapter(config.payments),
     },
     SystemActorService,
+    PaymentStatusFeed,
     PaymentsService,
     PaymentsSweeper,
   ],

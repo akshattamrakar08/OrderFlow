@@ -1,0 +1,134 @@
+<div class="page">
+  <a class="back press" [routerLink]="['/orders', id()]" aria-label="Back to the order">
+    <app-icon name="chevron-left" [size]="20" /> Order
+  </a>
+  <h1 class="t-title">Pay</h1>
+
+  @switch (view()) {
+    @case (views.LOADING) {
+      <div class="stack" aria-busy="true">
+        <app-skeleton shape="block" height="96px" />
+        <app-skeleton shape="block" height="240px" />
+      </div>
+    }
+
+    @case (views.READY) {
+      @if (payment(); as p) {
+        <section class="card summary glass-1" animate.enter="enter-up">
+          <div>
+            <p class="muted">Amount</p>
+            <strong class="amount"
+              >{{ p.currency }} <app-counter [value]="money(p.amount)"
+            /></strong>
+          </div>
+          <div class="time">
+            <p class="muted">Time left</p>
+            <app-countdown [until]="p.expiresAt" (elapsed)="timeIsUp()" />
+          </div>
+        </section>
+        <p class="muted hold">Your items are held while you pay.</p>
+      }
+
+      <form class="stack" (submit)="$event.preventDefault(); pay()">
+        @if (methods().length > 0) {
+          <fieldset class="methods" role="radiogroup" aria-label="Pay with">
+            @for (method of methods(); track method.id) {
+              <label class="method card press" [class.on]="choice() === method.id">
+                <input
+                  type="radio"
+                  name="method"
+                  [checked]="choice() === method.id"
+                  (change)="choose(method.id)"
+                />
+                <app-icon name="credit-card" [size]="20" />
+                <span class="grow">
+                  <strong
+                    >{{ brandLabel[method.brand] ?? method.brand }} ending
+                    {{ method.last4 }}</strong
+                  >
+                  <small class="muted">
+                    Expires {{ method.expiryMonth }}/{{ method.expiryYear }}
+                  </small>
+                </span>
+              </label>
+            }
+            <label class="method card press" [class.on]="choice() === newCard">
+              <input
+                type="radio"
+                name="method"
+                [checked]="choice() === newCard"
+                (change)="choose(newCard)"
+              />
+              <app-icon name="plus" [size]="20" />
+              <span class="grow"><strong>Use a new card</strong></span>
+            </label>
+          </fieldset>
+        }
+        @if (choice() === newCard) {
+          <div class="field" #addressHost></div>
+          <div class="field" #paymentHost></div>
+        }
+        @if (error()) {
+          <div class="alert" role="alert">{{ error() }}</div>
+        }
+        <button appButton type="submit" [loading]="paying()">
+          Pay {{ payment()?.currency }} {{ money(payment()?.amount ?? '0') }}
+        </button>
+      </form>
+    }
+
+    @case (views.CONFIRMING) {
+      <div class="state" role="status" animate.enter="enter-up">
+        <span class="badge"><app-icon name="refresh-cw" [size]="30" /></span>
+        <p class="t-strong">Confirming your payment</p>
+        @if (slow()) {
+          <p class="muted">
+            This is taking longer than usual. You can leave: your order updates when the payment is
+            confirmed.
+          </p>
+          <a appButton variant="ghost" [routerLink]="['/orders', id()]">View order</a>
+        } @else {
+          <p class="muted">Please keep this page open.</p>
+        }
+      </div>
+    }
+
+    @case (views.PAID) {
+      <div class="state" role="status" animate.enter="enter-pop">
+        <span class="badge ok"><app-icon name="check" [size]="30" /></span>
+        <p class="t-strong">Payment received</p>
+        <p class="muted">Thank you. Your order is confirmed.</p>
+        <a appButton [routerLink]="['/orders', id()]">View order</a>
+      </div>
+    }
+
+    @case (views.EXPIRED) {
+      <div class="state" role="alert" animate.enter="enter-up">
+        <span class="badge"><app-icon name="triangle-alert" [size]="30" /></span>
+        <p class="t-strong">The time to pay ran out</p>
+        <p class="muted">
+          Your items were let go and the order was cancelled. Nothing was charged.
+        </p>
+        <a appButton routerLink="/orders/new">Place a new order</a>
+      </div>
+    }
+
+    @case (views.FAILED) {
+      <div class="state" role="alert" animate.enter="enter-up">
+        <span class="badge"><app-icon name="triangle-alert" [size]="30" /></span>
+        <p class="t-strong">Payment did not go through</p>
+        <p class="muted">
+          Nothing was charged and the order was cancelled. You can try again with a new order.
+        </p>
+        <a appButton routerLink="/orders/new">Place a new order</a>
+      </div>
+    }
+
+    @case (views.ERROR) {
+      <div class="alert retry" role="alert">
+        <span>{{ error() }}</span>
+        <button appButton variant="text" (click)="retryLoad()">Retry</button>
+      </div>
+    }
+  }
+</div>

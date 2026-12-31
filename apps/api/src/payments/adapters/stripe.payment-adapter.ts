@@ -1,12 +1,13 @@
 import { INTEGRATION_PROVIDER } from '@datastore';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 import Stripe from 'stripe';
-import { PAYMENT_EVENT, PAYMENT_METADATA } from '../enums/payments.enum';
+import { PAYMENT_EVENT, PAYMENT_KEY_PREFIX, PAYMENT_METADATA } from '../enums/payments.enum';
 import type {
   CreatePaymentInput,
   PaymentAdapter,
   ProviderEvent,
   ProviderPayment,
+  ProviderPaymentMethod,
 } from '../interfaces/payment-adapter.interface';
 
 const STRIPE_EVENT_TO_PAYMENT_EVENT: Record<string, PAYMENT_EVENT | undefined> = {
@@ -15,6 +16,8 @@ const STRIPE_EVENT_TO_PAYMENT_EVENT: Record<string, PAYMENT_EVENT | undefined> =
   'payment_intent.canceled': PAYMENT_EVENT.CANCELED,
   'charge.refunded': PAYMENT_EVENT.REFUNDED,
 };
+
+const SAVED_METHODS_LIMIT = 10;
 
 export class StripePaymentAdapter implements PaymentAdapter {
   readonly provider = INTEGRATION_PROVIDER.STRIPE;
@@ -33,6 +36,7 @@ export class StripePaymentAdapter implements PaymentAdapter {
         amount: input.amount,
         currency: input.currency,
         description: input.description,
+        customer: input.customerRef,
         automatic_payment_methods: { enabled: true },
         metadata: {
           [PAYMENT_METADATA.PAYMENT_ID]: String(input.paymentId),
@@ -42,6 +46,47 @@ export class StripePaymentAdapter implements PaymentAdapter {
       { idempotencyKey: input.idempotencyKey },
     );
     return { providerRef: intent.id, clientSecret: requireSecret(intent) };
+  }
+
+  async ensureCustomer(userIdentityId: number): Promise<string> {
+    const customer = await this.stripe.customers.create(
+      { metadata: { [PAYMENT_METADATA.USER_IDENTITY_ID]: String(userIdentityId) } },
+      { idempotencyKey: `${PAYMENT_KEY_PREFIX.CUSTOMER}${userIdentityId}` },
+    );
+    return customer.id;
+  }
+
+  async listMethods(customerRef: string): Promise<ProviderPaymentMethod[]> {
+    const methods = await this.stripe.customers.listPaymentMethods(customerRef, {
+      type: 'card',
+      limit: SAVED_METHODS_LIMIT,
+    });
+    return methods.data.flatMap((method) =>
+      method.card
+        ? [
+            {
+              id: method.id,
+              brand: method.card.brand,
+              last4: method.card.last4,
+              expiryMonth: method.card.exp_month,
+              expiryYear: method.card.exp_year,
+            },
+          ]
+        : [],
+    );
+  }
+
+  async createCustomerSession(customerRef: string): Promise<string> {
+    const session = await this.stripe.customerSessions.create({
+      customer: customerRef,
+      components: {
+        payment_element: {
+          enabled: true,
+          features: { payment_method_save: 'enabled', payment_method_redisplay: 'disabled' },
+        },
+      },
+    });
+    return session.client_secret;
   }
 
   async getClientSecret(providerRef: string): Promise<string> {

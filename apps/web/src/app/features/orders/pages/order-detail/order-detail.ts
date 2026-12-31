@@ -5,6 +5,8 @@ import { messageOf } from '@core/utils/api-error';
 import { Order } from '../../interfaces/order.interface';
 import { OrdersApi } from '../../services/orders.api';
 import { formatMoney } from '@core/utils/money';
+import { ORDER_STATUS } from '../../enums/order.enum';
+import { Button } from '@shared/ui/button/button';
 import { ORDER_STATUS_LABEL } from '../../constants/order-status.constant';
 import { Icon } from '@shared/ui/icon/icon';
 import { PullToRefresh } from '@shared/ui/pull-to-refresh/pull-to-refresh';
@@ -12,7 +14,7 @@ import { Skeleton } from '@shared/ui/skeleton/skeleton';
 
 @Component({
   selector: 'app-order-detail',
-  imports: [DatePipe, RouterLink, Icon, PullToRefresh, Skeleton],
+  imports: [DatePipe, RouterLink, Button, Icon, PullToRefresh, Skeleton],
   templateUrl: './order-detail.html',
   styleUrl: './order-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +24,7 @@ export class OrderDetail {
 
   readonly id = input.required<string>();
 
+  protected readonly statuses = ORDER_STATUS;
   protected readonly statusLabel = ORDER_STATUS_LABEL;
   protected readonly money = formatMoney;
 

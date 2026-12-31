@@ -24,7 +24,9 @@ import type {
   NewInventoryRow,
   NewOrderItemRow,
   NewOrderRow,
+  NewIntegrationUserMappingRow,
   NewPaymentRow,
+  IntegrationUserMappingRow,
   NewOutboxEventRow,
   NewUserIdentityAssociationRow,
   NewUserIdentityRow,
@@ -208,10 +210,31 @@ export interface OrdersDao {
   ): Promise<boolean>;
 }
 
+export interface IntegrationUserMappingsDao {
+  /** Fails with a duplicate-entry error if the user already has one at this provider. */
+  add(
+    row: NewIntegrationUserMappingRow,
+    transaction?: Transaction,
+  ): Promise<IntegrationUserMappingRow>;
+  getByUser(
+    userIdentityId: number,
+    integrationId: number,
+    transaction?: Transaction,
+  ): Promise<IntegrationUserMappingRow | undefined>;
+}
+
 export interface PaymentsDao {
   add(row: NewPaymentRow, transaction?: Transaction): Promise<PaymentRow>;
   getById(id: number, transaction?: Transaction): Promise<PaymentRow | undefined>;
   getByOrderId(orderId: number, transaction?: Transaction): Promise<PaymentRow | undefined>;
+  /** One user's live payments (through their orders), newest first. */
+  getByUser(
+    userIdentityId: number,
+    limit: number,
+    offset: number,
+    transaction?: Transaction,
+  ): Promise<PaymentRow[]>;
+  countByUser(userIdentityId: number, transaction?: Transaction): Promise<number>;
   getByProviderRef(
     integrationId: number,
     providerRef: string,
@@ -297,6 +320,7 @@ export interface DataAccess {
   readonly addressAssociations: AddressAssociationsDao;
   readonly inventory: InventoryDao;
   readonly orders: OrdersDao;
+  readonly integrationUserMappings: IntegrationUserMappingsDao;
   readonly payments: PaymentsDao;
   readonly orderItems: OrderItemsDao;
   readonly outboxEvents: OutboxEventsDao;
