@@ -26,7 +26,7 @@ describe('OrderList', () => {
       });
     await fixture.whenStable();
     const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Processing');
+    expect(text).toContain('Awaiting payment');
     expect(text).toContain('48.97');
   });
 });

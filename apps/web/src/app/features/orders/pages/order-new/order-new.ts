@@ -137,7 +137,7 @@ export class OrderNew implements OnInit {
         this.draft.clear();
         this.haptics.success();
         this.toast.success('Order placed');
-        void this.router.navigate(['/orders', id]);
+        void this.router.navigate(['/orders', id, 'pay']);
       },
       error: (error: unknown) => {
         // The key stays, so pressing the button again cannot create a second order.

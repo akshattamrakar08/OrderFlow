@@ -13,5 +13,6 @@ module.exports = {
   '/customers': { ...API, bypass },
   '/inventory': { ...API, bypass },
   '/orders': { ...API, bypass },
+  '/payments': { ...API, bypass },
   '/health': { ...API, bypass },
 };

@@ -26,7 +26,7 @@ describe('OrderDetail', () => {
       });
     await fixture.whenStable();
     const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Processing');
+    expect(text).toContain('Awaiting payment');
     expect(text).toContain('Item no longer available');
     expect(text).toContain('10.00');
   });

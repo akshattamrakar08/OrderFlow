@@ -1,6 +1,6 @@
 # OrderFlow web
 
-A small Angular app that feels like a phone app: bottom tab bar, page transitions, swipe, pull to refresh, draggable bottom sheets, and a loader for each case. It is mobile first and also works on a desktop (sidebar instead of tabs). Built so far: register, sign in and out, profile, addresses, inventory (list, details, add, edit, remove, price) and orders (list, place, details). Payments is a placeholder until its API exists. Orders stay "Processing" until the workers are built.
+A small Angular app that feels like a phone app: bottom tab bar, page transitions, swipe, pull to refresh, draggable bottom sheets, and a loader for each case. It is mobile first and also works on a desktop (sidebar instead of tabs). Built so far: register, sign in and out, profile, addresses, inventory (list, details, add, edit, remove, price) and orders (list, place, details). Paying: "Place order" goes straight to the payment page (also "Pay now" on a pending order), which holds the stock with a countdown, offers saved cards (the first is preselected) or a new card (Stripe's own form, with an option to save it), and waits for the server's push of the result. Stripe.js loads only on that page. The Payments tab lists your payments. A pending order shows "Awaiting payment" until the webhook confirms it.
 
 The basket and its `Idempotency-Key` are kept in `sessionStorage` (`core/order-draft.ts`), so a retry or reload cannot create a second order. Amounts have no currency yet, so none is shown.
 

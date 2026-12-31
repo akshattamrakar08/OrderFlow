@@ -1,21 +1,6 @@
 import { Routes } from '@angular/router';
 import { guestGuard, signedInGuard } from './core/guards/guards';
 
-const comingSoon = [
-  {
-    path: 'payments',
-    title: 'Payments',
-    description: 'Payment history.',
-    icon: 'credit-card',
-  },
-].map(({ path, ...data }) => ({
-  path,
-  title: `${data.title} · OrderFlow`,
-  data,
-  loadComponent: () =>
-    import('./features/coming-soon/pages/coming-soon/coming-soon').then((m) => m.ComingSoon),
-}));
-
 export const routes: Routes = [
   {
     path: '',
@@ -70,12 +55,23 @@ export const routes: Routes = [
           import('./features/orders/pages/order-new/order-new').then((m) => m.OrderNew),
       },
       {
+        path: 'payments',
+        title: 'Payments · OrderFlow',
+        loadComponent: () =>
+          import('./features/payments/pages/payment-list/payment-list').then((m) => m.PaymentList),
+      },
+      {
+        path: 'orders/:id/pay',
+        title: 'Pay · OrderFlow',
+        loadComponent: () =>
+          import('./features/payments/pages/payment/payment').then((m) => m.PaymentPage),
+      },
+      {
         path: 'orders/:id',
         title: 'Order · OrderFlow',
         loadComponent: () =>
           import('./features/orders/pages/order-detail/order-detail').then((m) => m.OrderDetail),
       },
-      ...comingSoon,
     ],
   },
   {
