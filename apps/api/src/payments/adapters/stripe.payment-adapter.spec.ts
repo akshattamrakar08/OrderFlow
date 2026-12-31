@@ -1,0 +1,64 @@
+import { INTEGRATION_PROVIDER } from '@datastore';
+import { ERROR_CODE } from '@utility/errors';
+import Stripe from 'stripe';
+import { PAYMENT_EVENT } from '../enums/payments.enum';
+import { StripePaymentAdapter } from './stripe.payment-adapter';
+
+const SECRET = 'whsec_test_secret';
+const stripe = new Stripe('sk_test_x');
+
+function signed(type: string, object: object): { body: Buffer; signature: string } {
+  const payload = JSON.stringify({ id: 'evt_1', object: 'event', type, data: { object } });
+  return {
+    body: Buffer.from(payload),
+    signature: stripe.webhooks.generateTestHeaderString({ payload, secret: SECRET }),
+  };
+}
+
+describe('StripePaymentAdapter', () => {
+  const adapter = new StripePaymentAdapter('sk_test_x', SECRET);
+
+  it('is the Stripe provider', () => {
+    expect(adapter.provider).toBe(INTEGRATION_PROVIDER.STRIPE);
+  });
+
+  it.each([
+    ['payment_intent.succeeded', PAYMENT_EVENT.SUCCEEDED],
+    ['payment_intent.payment_failed', PAYMENT_EVENT.FAILED],
+    ['payment_intent.canceled', PAYMENT_EVENT.CANCELED],
+  ])('turns %s into %s', (type, expected) => {
+    const { body, signature } = signed(type, { id: 'pi_1', object: 'payment_intent' });
+    expect(adapter.parseEvent(body, signature)).toEqual({ type: expected, providerRef: 'pi_1' });
+  });
+
+  it('finds the payment behind a refunded charge', () => {
+    const { body, signature } = signed('charge.refunded', {
+      id: 'ch_1',
+      object: 'charge',
+      payment_intent: 'pi_2',
+    });
+    expect(adapter.parseEvent(body, signature)).toEqual({
+      type: PAYMENT_EVENT.REFUNDED,
+      providerRef: 'pi_2',
+    });
+  });
+
+  it('ignores kinds of notification it does not use', () => {
+    const { body, signature } = signed('customer.created', { id: 'cus_1', object: 'customer' });
+    expect(adapter.parseEvent(body, signature)).toBeUndefined();
+  });
+
+  it('rejects a signature made with another secret, or a changed body', () => {
+    const { body, signature } = signed('payment_intent.succeeded', { id: 'pi_1' });
+    const other = stripe.webhooks.generateTestHeaderString({
+      payload: body.toString(),
+      secret: 'whsec_other',
+    });
+    expect(() => adapter.parseEvent(body, other)).toThrow(
+      expect.objectContaining({ code: ERROR_CODE.PAYMENT_WEBHOOK_INVALID }),
+    );
+    expect(() => adapter.parseEvent(Buffer.from(body.toString() + ' '), signature)).toThrow(
+      expect.objectContaining({ code: ERROR_CODE.PAYMENT_WEBHOOK_INVALID }),
+    );
+  });
+});

@@ -88,6 +88,7 @@ describe('loadAppConfig', () => {
     const config = loadAppConfig(validEnv);
     expect(config.payments.provider).toBe('STRIPE');
     expect(config.payments.reservationTtlSeconds).toBe(300);
+    expect(config.payments.sweepIntervalSeconds).toBe(30);
     expect(config.payments.secrets[ENV_VAR.STRIPE_SECRET_KEY]).toBe('sk_test_x');
     for (const value of ['paypal', 'stripe']) {
       expect(() => loadAppConfig({ ...validEnv, [ENV_VAR.PAYMENT_PROVIDER]: value })).toThrow(

@@ -1,5 +1,7 @@
 import {
   bigint,
+  datetime,
+  index,
   foreignKey,
   mysqlEnum,
   mysqlTable,
@@ -27,10 +29,12 @@ export const payments = mysqlTable(
     currencyId: bigint('currency_id', { mode: 'number', unsigned: true }).notNull(),
     integrationId: bigint('integration_id', { mode: 'number', unsigned: true }).notNull(),
     idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull(),
+    expiresAt: datetime('expires_at', { mode: 'date', fsp: 3 }).notNull(),
     ...auditColumns(),
   },
   (table) => [
     ...auditConstraints('payments', table, userIdentities.id),
+    index('idx_payments_status_expires_at').on(table.status, table.expiresAt),
     uniqueIndex('uq_payments_order_id').on(table.orderId),
     uniqueIndex('uq_payments_idempotency_key').on(table.idempotencyKey),
     uniqueIndex('uq_payments_provider_ref').on(table.integrationId, table.providerRef),

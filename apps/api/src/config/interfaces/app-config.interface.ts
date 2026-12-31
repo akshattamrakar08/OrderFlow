@@ -50,6 +50,8 @@ export interface AppConfig {
   payments: {
     /** How long stock stays held for a customer who is paying; after that it goes back on sale. */
     reservationTtlSeconds: number;
+    /** How often the job that lets go of unpaid holds and retries refunds runs; 0 turns it off. */
+    sweepIntervalSeconds: number;
     /** Which provider the system pays through: PAYMENT_PROVIDER in the environment. */
     provider: INTEGRATION_PROVIDER;
     /**

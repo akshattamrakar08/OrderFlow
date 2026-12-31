@@ -1,4 +1,5 @@
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import type { ORDER_STATUS } from '../../enums/database.enum';
 import type { OrdersDao } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import { orders } from '../schema/orders.schema';
@@ -6,6 +7,7 @@ import type { NewOrderRow, OrderRow } from '../types/row.type';
 import type { Transaction } from '../types/transaction.type';
 import { DrizzleDatabase } from '../utils/transaction.util';
 import { BaseDao } from './base.dao';
+import { affectedRows } from './dao.util';
 
 export class OrdersDrizzleDao extends BaseDao implements OrdersDao {
   constructor(db: DrizzleDatabase, logger: DatabaseLogger) {
@@ -73,6 +75,22 @@ export class OrdersDrizzleDao extends BaseDao implements OrdersDao {
         )
         .limit(1);
       return row;
+    });
+  }
+
+  transition(
+    id: number,
+    from: ORDER_STATUS[],
+    to: ORDER_STATUS,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean> {
+    return this.run('transition', { id, from, to, actorId }, transaction, async () => {
+      const [result] = await this.executor(transaction)
+        .update(orders)
+        .set({ status: to, updatedBy: actorId })
+        .where(and(eq(orders.id, id), inArray(orders.status, from), isNull(orders.deletedAt)));
+      return affectedRows(result) > 0;
     });
   }
 }

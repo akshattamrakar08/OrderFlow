@@ -11,13 +11,22 @@ import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
  */
 @Injectable()
 export class SystemActorService {
-  private apiActorId?: number;
+  private readonly actorIds = new Map<SYSTEM_COMPONENT, number>();
 
   constructor(@Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection) {}
 
-  async getApiActorId(): Promise<number> {
-    this.apiActorId ??= await this.load(SYSTEM_COMPONENT.API);
-    return this.apiActorId;
+  getApiActorId(): Promise<number> {
+    return this.getActorId(SYSTEM_COMPONENT.API);
+  }
+
+  /** The identity a background component (a webhook, a job) records as the one who acted. */
+  async getActorId(component: SYSTEM_COMPONENT): Promise<number> {
+    let id = this.actorIds.get(component);
+    if (id === undefined) {
+      id = await this.load(component);
+      this.actorIds.set(component, id);
+    }
+    return id;
   }
 
   private async load(component: SYSTEM_COMPONENT): Promise<number> {

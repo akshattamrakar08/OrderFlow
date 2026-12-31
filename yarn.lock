@@ -7493,6 +7493,7 @@ __metadata:
     prettier: "npm:^3.10.3"
     reflect-metadata: "npm:^0.2.2"
     rxjs: "npm:^7.8.1"
+    stripe: "npm:^23.4.0"
     supertest: "npm:^7.3.2"
     typescript: "npm:~6.0.3"
     typescript-eslint: "npm:^8.77.0"
@@ -8310,6 +8311,18 @@ __metadata:
   version: 3.1.1
   resolution: "strip-json-comments@npm:3.1.1"
   checksum: 10c0/9681a6257b925a7fa0f285851c0e613cc934a50661fa7bb41ca9cbbff89686bb4a0ee366e6ecedc4daafd01e83eee0720111ab294366fe7c185e935475ebcecd
+  languageName: node
+  linkType: hard
+
+"stripe@npm:^23.4.0":
+  version: 23.4.0
+  resolution: "stripe@npm:23.4.0"
+  peerDependencies:
+    "@types/node": ">=20"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10c0/a44fb9d362034e61842072a8a51939626d687eb4fb887ceaabc5fffbb5b1c5da6da9a86131c85ee6a4679c8ca0b539083af6934893ce2e18bb76da93773c201d
   languageName: node
   linkType: hard
 
