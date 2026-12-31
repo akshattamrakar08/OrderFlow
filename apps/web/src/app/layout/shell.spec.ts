@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Session } from '../core/session';
-import { Theme } from '../core/theme';
+import { Session } from '@core/services/session';
+import { Theme } from '@core/services/theme';
 import { Shell } from './shell';
 
 describe('Shell', () => {

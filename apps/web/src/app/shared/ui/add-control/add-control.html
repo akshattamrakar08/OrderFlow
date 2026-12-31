@@ -1,0 +1,21 @@
+<div class="pill press" [class.has]="quantity() > 0">
+  <button
+    type="button"
+    class="minus"
+    [attr.aria-label]="'Remove one ' + label()"
+    [disabled]="quantity() === 0"
+    (click)="changed.emit(-1)"
+  >
+    <app-icon name="minus" [size]="20" />
+  </button>
+  <span class="count" aria-live="polite"><app-counter [value]="quantity()" /></span>
+  <button
+    type="button"
+    class="plus"
+    [attr.aria-label]="'Add one ' + label()"
+    [disabled]="quantity() >= max()"
+    (click)="changed.emit(1)"
+  >
+    <app-icon-morph from="plus" to="check" [active]="quantity() >= max() && quantity() > 0" />
+  </button>
+</div>

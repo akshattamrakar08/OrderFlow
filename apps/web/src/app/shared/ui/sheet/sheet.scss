@@ -1,0 +1,138 @@
+dialog {
+  --drag: 0px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--glass-bg-2);
+  backdrop-filter: var(--glass-filter-2);
+  border: 1px solid var(--glass-border);
+  border-bottom: 0;
+  border-radius: var(--s-4) var(--s-4) 0 0;
+  box-shadow:
+    inset 0 1px 0 var(--glass-border),
+    var(--shadow-3);
+  transform: translateY(var(--drag));
+  transition:
+    transform var(--dur-3) var(--ease),
+    opacity var(--dur-2),
+    overlay var(--dur-3) allow-discrete,
+    display var(--dur-3) allow-discrete;
+
+  &.dragging {
+    transition: none;
+  }
+
+  &[open] {
+    @starting-style {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+
+  &.closing {
+    transform: translateY(100%);
+    opacity: 0;
+    transition-duration: var(--dur-2);
+  }
+
+  &::backdrop {
+    background: var(--scrim);
+    backdrop-filter: blur(4px);
+    transition:
+      opacity var(--dur-2),
+      overlay var(--dur-2) allow-discrete,
+      display var(--dur-2) allow-discrete;
+  }
+
+  &[open]::backdrop {
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  &.closing::backdrop {
+    opacity: 0;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+}
+
+.grab {
+  flex: none;
+  padding: var(--s-2) var(--s-2) 0 var(--s-4);
+  touch-action: none;
+  cursor: grab;
+}
+
+.handle {
+  display: block;
+  width: 40px;
+  height: var(--s-1);
+  margin: 0 auto var(--s-1);
+  border-radius: var(--s-1);
+  background: var(--muted);
+  opacity: 0.4;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--s-1) var(--s-4) var(--s-4);
+  overscroll-behavior: contain;
+}
+
+.foot {
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4) calc(var(--s-3) + var(--safe-bottom));
+  border-top: 1px solid var(--border);
+
+  &:empty {
+    display: none;
+  }
+
+  ::ng-deep > * {
+    flex: 1;
+  }
+}
+
+@media (min-width: 860px) {
+  dialog {
+    margin: auto;
+    border-radius: var(--s-4);
+    transform: scale(1);
+
+    &[open] {
+      @starting-style {
+        transform: scale(0.94);
+      }
+    }
+
+    &.closing {
+      transform: scale(0.96);
+    }
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .grab {
+    cursor: default;
+  }
+}

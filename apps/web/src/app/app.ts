@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { ConfirmHost } from './ui/confirm-host/confirm-host';
-import { ToastHost } from './ui/toast-host/toast-host';
-import { TopProgress } from './ui/top-progress/top-progress';
+import { NavDirection } from './core/services/nav-direction';
+import { ConfirmHost } from './shared/ui/confirm-host/confirm-host';
+import { ToastHost } from './shared/ui/toast-host/toast-host';
+import { TopProgress } from './shared/ui/top-progress/top-progress';
 
 @Component({
   selector: 'app-root',
@@ -11,4 +12,8 @@ import { TopProgress } from './ui/top-progress/top-progress';
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {}
+export class App {
+  constructor() {
+    inject(NavDirection);
+  }
+}

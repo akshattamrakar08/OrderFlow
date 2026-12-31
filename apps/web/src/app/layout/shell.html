@@ -1,13 +1,19 @@
-<aside class="sidebar">
+<aside class="sidebar glass-1">
   <a class="brand" routerLink="/">
-    <img src="favicon.svg" alt="" width="30" height="30" />
+    <img src="logo.svg" alt="" width="32" height="32" />
     <span>OrderFlow</span>
   </a>
 
-  <nav aria-label="Main">
+  <nav
+    aria-label="Main"
+    [style.--at]="sideAt()"
+    [style.--n]="items.length"
+    [class.none]="sideAt() < 0"
+  >
+    <span class="mark" aria-hidden="true"></span>
     @for (item of items; track item.path) {
       <a
-        class="link tap"
+        class="link press"
         [routerLink]="'/' + item.path"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: item.path === '' }"
@@ -27,7 +33,7 @@
         [attr.aria-label]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"
         (click)="theme.toggle()"
       >
-        <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+        <app-icon-morph from="sun" to="moon" [active]="theme.dark()" />
       </button>
       <button appButton variant="icon" aria-label="Sign out" (click)="signOut()">
         <app-icon name="log-out" />
@@ -36,9 +42,9 @@
   </div>
 </aside>
 
-<header class="topbar">
+<header class="topbar glass-1">
   <a class="brand" routerLink="/">
-    <img src="favicon.svg" alt="" width="28" height="28" />
+    <img src="logo.svg" alt="" width="32" height="32" />
     <span>OrderFlow</span>
   </a>
   <button
@@ -47,7 +53,7 @@
     [attr.aria-label]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"
     (click)="theme.toggle()"
   >
-    <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+    <app-icon-morph from="sun" to="moon" [active]="theme.dark()" />
   </button>
 </header>
 
@@ -55,7 +61,14 @@
   <router-outlet />
 </main>
 
-<nav class="tabbar" aria-label="Main">
+<nav
+  class="tabbar glass-1"
+  aria-label="Main"
+  [style.--at]="tabAt()"
+  [style.--n]="tabs.length"
+  [class.none]="tabAt() < 0"
+>
+  <span class="mark" aria-hidden="true"></span>
   @for (item of tabs; track item.path) {
     <a
       class="tab"
@@ -63,7 +76,7 @@
       routerLinkActive="active"
       [routerLinkActiveOptions]="{ exact: item.path === '' }"
     >
-      <span class="icon"><app-icon [name]="item.icon" [size]="24" /></span>
+      <span class="icon press"><app-icon [name]="item.icon" [size]="24" /></span>
       <span class="name">{{ item.tab }}</span>
     </a>
   }

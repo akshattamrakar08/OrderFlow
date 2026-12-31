@@ -1,22 +1,76 @@
 :root {
-  --bg: #f6f6f8;
+  /* Surfaces: warm paper, white cards, ink text. One orange accent, used sparingly. */
+  --bg: #fbf8f3;
   --surface: #ffffff;
-  --surface-2: #f0f0f4;
-  --text: #17171c;
-  --muted: #6b6b78;
-  --border: #e4e4ea;
-  --accent: #4f46e5;
-  --accent-soft: rgb(79 70 229 / 0.1);
-  --danger: #dc2626;
-  --danger-soft: rgb(220 38 38 / 0.1);
-  --shadow: 0 8px 30px rgb(0 0 0 / 0.08);
+  --surface-2: #f3eee6;
+  --text: #1f1a14;
+  --muted: #6f665b;
+  --border: #e7dfd3;
+  --accent: #d9480f;
+  --accent-strong: #b83a08;
+  --accent-soft: rgb(217 72 15 / 0.1);
+  --on-accent: #ffffff;
+  --ok: #1b7f4b;
+  --ok-soft: rgb(27 127 75 / 0.12);
+  --warn: #a8610a;
+  --warn-soft: rgb(168 97 10 / 0.12);
+  --danger: #c92a2a;
+  --danger-soft: rgb(201 42 42 / 0.1);
 
+  /* Type: four sizes. Hierarchy comes from size, weight and colour, never from a fifth size. */
+  --fs-1: 0.75rem;
+  --fs-2: 1rem;
+  --fs-3: 1.25rem;
+  --fs-4: 2rem;
+  --lh-1: 16px;
+  --lh-2: 24px;
+  --lh-3: 28px;
+  --lh-4: 40px;
+
+  /* An 8-point grid: every gap, padding and size is a multiple of 8, with 4 as the half step. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 16px;
+  --s-4: 24px;
+  --s-5: 32px;
+  --s-6: 48px;
+  --s-7: 64px;
+  --radius-sm: 8px;
   --radius: 16px;
-  --radius-sm: 12px;
-  --tab-height: 62px;
+  --radius-lg: 24px;
+  --tap: 48px;
+  --tab-height: 64px;
+  --bar-height: 56px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
+  /* Layered glass: 1 is the bars, 2 the sheets and dialogs, 3 what floats above them. */
+  --glass-bg-1: rgb(255 255 255 / 0.66);
+  --glass-bg-2: rgb(255 255 255 / 0.8);
+  --glass-bg-3: rgb(255 255 255 / 0.9);
+  --glass-filter-1: blur(16px) saturate(1.6);
+  --glass-filter-2: blur(24px) saturate(1.8);
+  --glass-filter-3: blur(32px) saturate(1.8);
+  --glass-border: rgb(255 255 255 / 0.7);
+  --glass-edge: rgb(31 26 20 / 0.08);
+
+  --shadow-1: 0 1px 2px rgb(31 26 20 / 0.06), 0 4px 16px rgb(31 26 20 / 0.06);
+  --shadow-2: 0 8px 32px rgb(31 26 20 / 0.12);
+  --shadow-3: 0 16px 48px rgb(31 26 20 / 0.18);
+  --shadow: var(--shadow-2);
+  --scrim: rgb(31 26 20 / 0.4);
+
+  /* Ambient light behind everything, and the glow that follows the pointer over cards. */
+  --glow-a: rgb(255 138 76 / 0.28);
+  --glow-b: rgb(255 201 120 / 0.24);
+  --glow-c: rgb(120 190 150 / 0.14);
+  --spot: rgb(217 72 15 / 0.1);
+
+  /* Motion: three speeds and two curves. A state change always uses a transition, so it can be
+     interrupted and reversed half way. Keyframes are only for things that appear. */
+  --dur-1: 120ms;
+  --dur-2: 240ms;
+  --dur-3: 400ms;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
@@ -24,17 +78,38 @@
 }
 
 :root.app-dark {
-  --bg: #09090b;
-  --surface: #141417;
-  --surface-2: #1d1d22;
-  --text: #f4f4f6;
-  --muted: #9a9aa6;
-  --border: #26262c;
-  --accent: #818cf8;
-  --accent-soft: rgb(129 140 248 / 0.16);
-  --danger: #f87171;
-  --danger-soft: rgb(248 113 113 / 0.14);
-  --shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+  --bg: #14110d;
+  --surface: #1d1913;
+  --surface-2: #27221a;
+  --text: #f6f1e8;
+  --muted: #a69b8b;
+  --border: #332c22;
+  --accent: #ff8a4c;
+  --accent-strong: #ffa070;
+  --accent-soft: rgb(255 138 76 / 0.16);
+  --on-accent: #1f1a14;
+  --ok: #58c98b;
+  --ok-soft: rgb(88 201 139 / 0.16);
+  --warn: #f0b255;
+  --warn-soft: rgb(240 178 85 / 0.16);
+  --danger: #ff7b7b;
+  --danger-soft: rgb(255 123 123 / 0.14);
+
+  --glass-bg-1: rgb(29 25 19 / 0.62);
+  --glass-bg-2: rgb(29 25 19 / 0.78);
+  --glass-bg-3: rgb(39 34 26 / 0.88);
+  --glass-border: rgb(255 255 255 / 0.1);
+  --glass-edge: rgb(0 0 0 / 0.4);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 8px 32px rgb(0 0 0 / 0.5);
+  --shadow-3: 0 16px 48px rgb(0 0 0 / 0.6);
+  --scrim: rgb(0 0 0 / 0.6);
+
+  --glow-a: rgb(255 120 60 / 0.18);
+  --glow-b: rgb(255 180 90 / 0.1);
+  --glow-c: rgb(80 170 120 / 0.1);
+  --spot: rgb(255 138 76 / 0.14);
 
   color-scheme: dark;
 }

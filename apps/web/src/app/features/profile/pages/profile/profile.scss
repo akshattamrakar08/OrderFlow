@@ -1,0 +1,52 @@
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+
+  .t-title {
+    font-size: var(--fs-4);
+  }
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--s-7);
+  height: var(--s-7);
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 50%;
+}
+
+.group {
+  overflow: hidden;
+
+  .list-row {
+    cursor: pointer;
+
+    app-icon {
+      color: var(--muted);
+    }
+  }
+}
+
+.pad {
+  padding: var(--s-4);
+}
+
+h2 {
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+
+.note {
+  font-size: var(--fs-2);
+  text-align: center;
+}
+
+button[appButton] {
+  width: 100%;
+}

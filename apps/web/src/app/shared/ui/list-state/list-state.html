@@ -1,0 +1,16 @@
+@if (error()) {
+  <div class="alert retry" role="alert">
+    <span>{{ error() }}</span>
+    <button appButton variant="text" (click)="retry.emit()">Retry</button>
+  </div>
+} @else if (loading()) {
+  <div class="list" aria-busy="true">
+    @for (n of slots(placeholders()); track n) {
+      <app-skeleton shape="block" [height]="placeholderHeight()" />
+    }
+  </div>
+} @else if (empty()) {
+  <div class="empty" animate.enter="enter-up"><ng-content select="[empty]" /></div>
+} @else {
+  <ng-content />
+}

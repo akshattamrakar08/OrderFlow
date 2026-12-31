@@ -1,0 +1,29 @@
+<div class="page">
+  <section class="hero glass-1">
+    <div class="copy">
+      <p class="muted">Hello</p>
+      <h1 class="t-title name">{{ session.displayName() }}</h1>
+      <a class="cta press" routerLink="/orders/new">
+        <app-icon name="plus" [size]="20" /> New order
+      </a>
+    </div>
+    <img class="art" appTilt src="img/hero.svg" alt="" width="320" height="240" />
+  </section>
+
+  <div class="tiles">
+    @for (tile of tiles; track tile.path; let i = $index) {
+      <a
+        class="tile card press"
+        appSpotlight
+        appTilt
+        [routerLink]="'/' + tile.path"
+        animate.enter="enter-up"
+        [style.--i]="i"
+      >
+        <span class="badge"><app-icon [name]="tile.icon" [size]="24" /></span>
+        <span class="label">{{ tile.label }}</span>
+        <span class="desc muted">{{ tile.description }}</span>
+      </a>
+    }
+  </div>
+</div>

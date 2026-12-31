@@ -6,9 +6,10 @@ import {
   withPreloading,
   withViewTransitions,
 } from '@angular/router';
-import { authInterceptor } from './core/auth.interceptor';
-import { IdlePreload } from './core/idle-preload';
-import { loadingInterceptor } from './core/loading.interceptor';
+import { apiInterceptor } from '@core/interceptors/api.interceptor';
+import { authInterceptor } from '@core/interceptors/auth.interceptor';
+import { IdlePreload } from '@core/services/idle-preload';
+import { loadingInterceptor } from '@core/interceptors/loading.interceptor';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -20,6 +21,6 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
       withPreloading(IdlePreload),
     ),
-    provideHttpClient(withInterceptors([loadingInterceptor, authInterceptor])),
+    provideHttpClient(withInterceptors([loadingInterceptor, authInterceptor, apiInterceptor])),
   ],
 };

@@ -1,0 +1,20 @@
+:host {
+  display: block;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  gap: var(--s-2);
+
+  button {
+    min-height: var(--s-6);
+    padding: 0;
+  }
+
+  .input {
+    font-size: var(--fs-3);
+    font-weight: 600;
+    text-align: center;
+  }
+}

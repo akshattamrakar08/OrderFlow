@@ -1,0 +1,83 @@
+<div class="page">
+  <a class="back press" routerLink="/orders" aria-label="Back to orders">
+    <app-icon name="chevron-left" [size]="20" /> Orders
+  </a>
+  <h1 class="t-title">New order</h1>
+  <p class="muted">Choose what to order.</p>
+
+  <app-list-state
+    [loading]="loading()"
+    [error]="loadError()"
+    [empty]="items().length === 0"
+    [placeholders]="4"
+    (retry)="load()"
+  >
+    <ng-container ngProjectAs="[empty]">
+      <img src="img/empty-basket.svg" alt="" width="240" height="180" />
+      <p class="muted">There is nothing to order yet.</p>
+    </ng-container>
+    <ul class="list">
+      @for (item of items(); track item.id) {
+        <li class="card row" appSpotlight [class.off]="!canOrder(item)">
+          <div class="main">
+            <strong class="name">{{ item.name }}</strong>
+            @if (item.unitPrice === null) {
+              <span class="muted">No price yet</span>
+            } @else {
+              <span class="price">{{ money(item.unitPrice) }}</span>
+            }
+            @if (item.available === 0) {
+              <span class="chip">Out of stock</span>
+            } @else {
+              <span class="muted t-caption">{{ item.available }} available</span>
+            }
+          </div>
+
+          @if (canOrder(item)) {
+            <app-add-control
+              [label]="item.name"
+              [quantity]="draft.quantities()[item.id] ?? 0"
+              [max]="maxFor(item)"
+              (changed)="change(item, $event)"
+            />
+          }
+        </li>
+      }
+    </ul>
+  </app-list-state>
+</div>
+
+@if (basket().length > 0) {
+  <div class="bar" animate.enter="enter-rise" animate.leave="leave-fade">
+    <button appButton [loading]="checking()" (click)="review()">
+      Review order · <app-counter [value]="money(total())" />
+    </button>
+  </div>
+}
+
+<app-sheet heading="Your order" [(open)]="reviewOpen">
+  @if (orderError()) {
+    <div class="alert" role="alert">{{ orderError() }}</div>
+  }
+  <p class="muted t-caption hint">Drag a line onto the bin to remove it.</p>
+  @for (line of basket(); track line.id) {
+    <div
+      class="list-row line"
+      appDraggable
+      dropOn=".bin"
+      (dropped)="remove(line)"
+      animate.leave="leave-fade"
+    >
+      <span class="grow">{{ line.quantity }} × {{ line.name }}</span>
+      <span>{{ money(line.amount) }}</span>
+    </div>
+  }
+  <div class="list-row">
+    <strong class="grow">Total</strong>
+    <strong><app-counter [value]="money(total())" /></strong>
+  </div>
+  <div class="bin" aria-hidden="true"><app-icon name="x" [size]="20" /> Remove</div>
+
+  <button sheetFooter appButton variant="ghost" (click)="reviewOpen.set(false)">Back</button>
+  <button sheetFooter appButton [loading]="placing()" (click)="place()">Place order</button>
+</app-sheet>

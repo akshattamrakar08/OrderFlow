@@ -1,4 +1,6 @@
 <app-top-progress />
 <router-outlet />
-<app-toast-host />
-<app-confirm-host />
+@defer (on idle) {
+  <app-toast-host />
+  <app-confirm-host />
+}
