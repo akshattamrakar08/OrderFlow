@@ -19,6 +19,7 @@ function setup() {
       { id: 2, unitPrice: 250 },
     ]),
   };
+  const currencies = { getByCode: jest.fn().mockResolvedValue({ id: 3, isSupported: 1 }) };
   const orders = {
     add: jest.fn().mockResolvedValue({ id: 10 }),
     getById: jest.fn(),
@@ -27,13 +28,13 @@ function setup() {
   const orderItems = { addAll: jest.fn(), getByOrderId: jest.fn().mockResolvedValue([]) };
   const outboxEvents = { add: jest.fn() };
   const database = {
-    dao: { inventory, orders, orderItems, outboxEvents },
+    dao: { inventory, orders, orderItems, outboxEvents, currencies },
     runInTransaction: jest.fn((work: (transaction: unknown) => Promise<unknown>) =>
       work(TRANSACTION),
     ),
   };
   const service = new OrdersService(database as never);
-  return { inventory, orders, orderItems, outboxEvents, service };
+  return { inventory, orders, orderItems, outboxEvents, currencies, service };
 }
 
 /** The request hash the service stores for `REQUEST`. */
@@ -45,6 +46,15 @@ async function storedHash(): Promise<string> {
 
 describe('OrdersService', () => {
   describe('add', () => {
+    it('refuses to place an order when the currency is not supported', async () => {
+      const { currencies, orders, service } = setup();
+      currencies.getByCode.mockResolvedValue({ id: 3, isSupported: 0 });
+      await expect(service.add(ACTOR, KEY, REQUEST)).rejects.toMatchObject({
+        code: ERROR_CODE.ORDER_CURRENCY_NOT_SUPPORTED,
+      });
+      expect(orders.add).not.toHaveBeenCalled();
+    });
+
     it('prices the items from inventory and saves everything in one transaction', async () => {
       const { orders, orderItems, outboxEvents, service } = setup();
       await expect(service.add(ACTOR, KEY, REQUEST)).resolves.toBe(10);
@@ -52,6 +62,7 @@ describe('OrdersService', () => {
         expect.objectContaining({
           userIdentityId: ACTOR,
           totalAmount: 1250,
+          currencyId: 3,
           idempotencyKey: KEY,
         }),
         TRANSACTION,

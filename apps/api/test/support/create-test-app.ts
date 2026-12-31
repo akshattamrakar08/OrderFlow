@@ -1,6 +1,6 @@
 import { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CACHE_DRIVER } from '@datastore';
+import { CACHE_DRIVER, INTEGRATION_PROVIDER } from '@datastore';
 import { LOG_LEVEL } from '@utility/logging';
 import { DEFAULT_ACCESS_RULES } from '../../src/access/access-rules.constant';
 import { ACCESS_MODE, ACCESS_TOKEN, ROUTE_MATCH } from '../../src/access/access.enum';
@@ -54,6 +54,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     },
     database: { host: 'unused', port: 1, user: 'u', password: 'p', database: 'd', poolSize: 1 },
     cache: { driver: CACHE_DRIVER.REDIS_PROTOCOL, host: 'unused', port: 1 },
+    payments: { reservationTtlSeconds: 300, provider: INTEGRATION_PROVIDER.STRIPE, secrets: {} },
     auth: {
       cognito: {
         region: 'us-east-1',

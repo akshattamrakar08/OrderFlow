@@ -8,6 +8,8 @@ import { DrizzleDatabase } from '../utils/transaction.util';
 import { BaseDao } from './base.dao';
 import { affectedRows, softDeleteValues } from './dao.util';
 
+const bumpVersion = sql`${inventory.version} + 1`;
+
 export class InventoryDrizzleDao extends BaseDao implements InventoryDao {
   constructor(db: DrizzleDatabase, logger: DatabaseLogger) {
     super(db, logger, 'inventory');
@@ -78,7 +80,7 @@ export class InventoryDrizzleDao extends BaseDao implements InventoryDao {
     return this.run('update', { id, actorId }, transaction, async () => {
       await this.executor(transaction)
         .update(inventory)
-        .set({ ...changes, updatedBy: actorId })
+        .set({ ...changes, updatedBy: actorId, version: bumpVersion })
         .where(and(eq(inventory.id, id), isNull(inventory.deletedAt)));
       return this.getLive(eq(inventory.id, id), transaction);
     });
@@ -93,7 +95,12 @@ export class InventoryDrizzleDao extends BaseDao implements InventoryDao {
     return this.run('updateQuantity', { id, quantity, actorId }, transaction, async () => {
       const [result] = await this.executor(transaction)
         .update(inventory)
-        .set({ quantity, available: sql`${quantity} - ${inventory.reserved}`, updatedBy: actorId })
+        .set({
+          quantity,
+          available: sql`${quantity} - ${inventory.reserved}`,
+          version: bumpVersion,
+          updatedBy: actorId,
+        })
         .where(
           and(
             eq(inventory.id, id),
@@ -105,11 +112,83 @@ export class InventoryDrizzleDao extends BaseDao implements InventoryDao {
     });
   }
 
+  reserve(
+    id: number,
+    quantity: number,
+    expectedVersion: number,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean> {
+    return this.run(
+      'reserve',
+      { id, quantity, expectedVersion, actorId },
+      transaction,
+      async () => {
+        const [result] = await this.executor(transaction)
+          .update(inventory)
+          .set({
+            available: sql`${inventory.available} - ${quantity}`,
+            reserved: sql`${inventory.reserved} + ${quantity}`,
+            version: bumpVersion,
+            updatedBy: actorId,
+          })
+          .where(
+            and(
+              eq(inventory.id, id),
+              eq(inventory.version, expectedVersion),
+              gte(inventory.available, quantity),
+              isNull(inventory.deletedAt),
+            ),
+          );
+        return affectedRows(result) > 0;
+      },
+    );
+  }
+
+  release(
+    id: number,
+    quantity: number,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean> {
+    return this.run('release', { id, quantity, actorId }, transaction, async () => {
+      const [result] = await this.executor(transaction)
+        .update(inventory)
+        .set({
+          available: sql`${inventory.available} + ${quantity}`,
+          reserved: sql`${inventory.reserved} - ${quantity}`,
+          version: bumpVersion,
+          updatedBy: actorId,
+        })
+        .where(
+          and(eq(inventory.id, id), gte(inventory.reserved, quantity), isNull(inventory.deletedAt)),
+        );
+      return affectedRows(result) > 0;
+    });
+  }
+
+  sell(id: number, quantity: number, actorId: number, transaction?: Transaction): Promise<boolean> {
+    return this.run('sell', { id, quantity, actorId }, transaction, async () => {
+      const [result] = await this.executor(transaction)
+        .update(inventory)
+        .set({
+          quantity: sql`${inventory.quantity} - ${quantity}`,
+          reserved: sql`${inventory.reserved} - ${quantity}`,
+          version: bumpVersion,
+          updatedBy: actorId,
+        })
+        .where(
+          and(eq(inventory.id, id), gte(inventory.reserved, quantity), isNull(inventory.deletedAt)),
+        );
+      return affectedRows(result) > 0;
+    });
+  }
+
   delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean> {
     return this.run('delete', { id, actorId }, transaction, async () => {
       const [result] = await this.executor(transaction)
         .update(inventory)
-        .set(softDeleteValues(actorId))
+        .set({ ...softDeleteValues(actorId), version: bumpVersion })
         .where(and(eq(inventory.id, id), isNull(inventory.deletedAt)));
       return affectedRows(result) > 0;
     });

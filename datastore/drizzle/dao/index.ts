@@ -3,7 +3,10 @@ import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import type { DrizzleDatabase } from '../utils/transaction.util';
 import { AddressAssociationsDrizzleDao } from './address-associations.dao';
 import { AddressesDrizzleDao } from './addresses.dao';
+import { CurrenciesDrizzleDao } from './currencies.dao';
 import { CustomersDrizzleDao } from './customers.dao';
+import { IntegrationCurrenciesDrizzleDao } from './integration-currencies.dao';
+import { IntegrationsDrizzleDao } from './integrations.dao';
 import { InventoryDrizzleDao } from './inventory.dao';
 import { OrderItemsDrizzleDao } from './order-items.dao';
 import { OrdersDrizzleDao } from './orders.dao';
@@ -24,5 +27,8 @@ export function createDataAccess(db: DrizzleDatabase, logger: DatabaseLogger): D
     orders: new OrdersDrizzleDao(db, logger),
     orderItems: new OrderItemsDrizzleDao(db, logger),
     outboxEvents: new OutboxEventsDrizzleDao(db, logger),
+    integrations: new IntegrationsDrizzleDao(db, logger),
+    currencies: new CurrenciesDrizzleDao(db, logger),
+    integrationCurrencies: new IntegrationCurrenciesDrizzleDao(db, logger),
   };
 }

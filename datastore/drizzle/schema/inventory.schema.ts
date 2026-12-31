@@ -14,6 +14,7 @@ export const inventory = mysqlTable(
     quantity: int('quantity', { unsigned: true }).notNull().default(0),
     available: int('available', { unsigned: true }).notNull().default(0),
     reserved: int('reserved', { unsigned: true }).notNull().default(0),
+    version: int('version', { unsigned: true }).notNull().default(0),
     ...auditColumns(),
     isLive: liveColumn(),
   },

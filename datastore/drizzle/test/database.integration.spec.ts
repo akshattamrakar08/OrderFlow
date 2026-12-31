@@ -14,6 +14,7 @@ import {
 } from '../../enums/database.enum';
 import { addressAssociations } from '../schema/address-associations.schema';
 import { addresses } from '../schema/addresses.schema';
+import { currencies } from '../schema/currencies.schema';
 import { customers } from '../schema/customers.schema';
 import { inventory } from '../schema/inventory.schema';
 import { orderItems } from '../schema/order-items.schema';
@@ -68,6 +69,7 @@ describe('MySQL datastore (integration)', () => {
   let db: DrizzleDatabaseConnection['db'];
   let userIdentityId: number;
   let customerId: number;
+  let currencyId: number;
 
   const insertIdentity = async (
     values: Partial<typeof userIdentities.$inferInsert> = {},
@@ -92,7 +94,9 @@ describe('MySQL datastore (integration)', () => {
   };
 
   const insertOrder = async (): Promise<number> => {
-    const [result] = await db.insert(orders).values({ ...by, userIdentityId, totalAmount: 100 });
+    const [result] = await db
+      .insert(orders)
+      .values({ ...by, userIdentityId, currencyId, totalAmount: 100 });
     return result.insertId;
   };
 
@@ -157,7 +161,7 @@ describe('MySQL datastore (integration)', () => {
     await db.delete(inventory).where(inArray(inventory.sku, MARKER_SKUS));
   };
 
-  beforeAll(() => {
+  beforeAll(async () => {
     connection = createDatabase({
       host: requiredEnv('DB_HOST'),
       port: Number(requiredEnv('DB_PORT')),
@@ -167,6 +171,8 @@ describe('MySQL datastore (integration)', () => {
       poolSize: 10,
     }) as DrizzleDatabaseConnection;
     db = connection.db;
+    const [inr] = await db.select().from(currencies).where(eq(currencies.code, 'INR'));
+    currencyId = inr.id;
   });
 
   beforeEach(async () => {
@@ -234,7 +240,7 @@ describe('MySQL datastore (integration)', () => {
       await connection.runInTransaction(async (transaction) => {
         await executorFor(db, transaction)
           .insert(orders)
-          .values({ ...by, userIdentityId, totalAmount: 1 });
+          .values({ ...by, userIdentityId, currencyId, totalAmount: 1 });
       });
       const rows = await db.select().from(orders).where(eq(orders.userIdentityId, userIdentityId));
       expect(rows).toHaveLength(1);
@@ -246,7 +252,7 @@ describe('MySQL datastore (integration)', () => {
         connection.runInTransaction(async (transaction) => {
           await executorFor(db, transaction)
             .insert(orders)
-            .values({ ...by, userIdentityId, totalAmount: 1 });
+            .values({ ...by, userIdentityId, currencyId, totalAmount: 1 });
           throw new Error('fail after insert');
         }),
       ).rejects.toThrow('fail after insert');
@@ -509,13 +515,15 @@ describe('MySQL datastore (integration)', () => {
         email: 'staff@example.com',
       });
       await expect(
-        db.insert(orders).values({ ...by, userIdentityId: staffIdentity, totalAmount: 1 }),
+        db
+          .insert(orders)
+          .values({ ...by, userIdentityId: staffIdentity, currencyId, totalAmount: 1 }),
       ).resolves.toBeDefined();
     });
 
     it('rejects an order for an identity that does not exist', async () => {
       const code = await failureCode(
-        db.insert(orders).values({ ...by, userIdentityId: 1, totalAmount: 1 }),
+        db.insert(orders).values({ ...by, userIdentityId: 1, currencyId, totalAmount: 1 }),
       );
       expect(code).toBe('ER_NO_REFERENCED_ROW');
     });

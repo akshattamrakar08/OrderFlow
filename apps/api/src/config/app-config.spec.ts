@@ -14,6 +14,9 @@ const validEnv = {
   [ENV_VAR.COGNITO_USER_POOL_ID]: 'us-east-1_abc',
   [ENV_VAR.COGNITO_CLIENT_ID]: 'client-1',
   [ENV_VAR.COGNITO_ISSUER]: 'http://localhost:4566/us-east-1_abc',
+  [ENV_VAR.PAYMENT_PROVIDER]: 'STRIPE',
+  [ENV_VAR.STRIPE_SECRET_KEY]: 'sk_test_x',
+  [ENV_VAR.STRIPE_WEBHOOK_SECRET]: 'whsec_x',
 };
 
 describe('loadAppConfig', () => {
@@ -79,6 +82,26 @@ describe('loadAppConfig', () => {
     });
     expect(config.auth.cookies).toEqual({ secure: false, sameSite: 'lax', domain: 'example.com' });
     expect(config.auth.cognito.autoConfirm).toBe(true);
+  });
+
+  it('picks the payment provider from the enum and rejects any other value', () => {
+    const config = loadAppConfig(validEnv);
+    expect(config.payments.provider).toBe('STRIPE');
+    expect(config.payments.reservationTtlSeconds).toBe(300);
+    expect(config.payments.secrets[ENV_VAR.STRIPE_SECRET_KEY]).toBe('sk_test_x');
+    for (const value of ['paypal', 'stripe']) {
+      expect(() => loadAppConfig({ ...validEnv, [ENV_VAR.PAYMENT_PROVIDER]: value })).toThrow(
+        new RegExp(ENV_VAR.PAYMENT_PROVIDER),
+      );
+    }
+  });
+
+  it('requires the Stripe secrets when Stripe is the provider', () => {
+    const env: NodeJS.ProcessEnv = { ...validEnv };
+    delete env[ENV_VAR.STRIPE_WEBHOOK_SECRET];
+    expect(() => loadAppConfig(env)).toThrow(
+      new RegExp(`${ENV_VAR.STRIPE_WEBHOOK_SECRET} is required`),
+    );
   });
 
   it('fails fast and names every missing or invalid variable', () => {

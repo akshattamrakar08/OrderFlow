@@ -2,13 +2,19 @@ import type {
   ADDRESS_RESOURCE_TYPE,
   ADDRESS_TYPE,
   BEHAVIOUR_TYPE,
+  CURRENCY_CODE,
+  INTEGRATION_PROVIDER,
+  INTEGRATION_TYPE,
   SYSTEM_COMPONENT,
 } from '../../enums/database.enum';
 import type {
   AddressAssociationRow,
   AddressRow,
   Changes,
+  CurrencyRow,
   CustomerRow,
+  IntegrationCurrencyRow,
+  IntegrationRow,
   InventoryRow,
   NewAddressAssociationRow,
   NewAddressRow,
@@ -148,6 +154,26 @@ export interface InventoryDao {
     actorId: number,
     transaction?: Transaction,
   ): Promise<boolean>;
+  /**
+   * Moves units from available to reserved, only if the item still has the version the caller read
+   * and enough available units. False means someone else changed it first: read again and retry.
+   */
+  reserve(
+    id: number,
+    quantity: number,
+    expectedVersion: number,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean>;
+  /** Moves reserved units back to available; false if fewer than `quantity` are reserved. */
+  release(
+    id: number,
+    quantity: number,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean>;
+  /** Turns reserved units into sold ones (they leave the stock); false if fewer are reserved. */
+  sell(id: number, quantity: number, actorId: number, transaction?: Transaction): Promise<boolean>;
   delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
 }
 
@@ -171,6 +197,35 @@ export interface OutboxEventsDao {
   add(row: NewOutboxEventRow, transaction?: Transaction): Promise<void>;
 }
 
+export interface IntegrationsDao {
+  /** The live integration for this provider, with its settings; undefined if none is configured. */
+  getByProvider(
+    type: INTEGRATION_TYPE,
+    provider: INTEGRATION_PROVIDER,
+    transaction?: Transaction,
+  ): Promise<IntegrationRow | undefined>;
+}
+
+export interface CurrenciesDao {
+  getByCode(code: CURRENCY_CODE, transaction?: Transaction): Promise<CurrencyRow | undefined>;
+  getById(id: number, transaction?: Transaction): Promise<CurrencyRow | undefined>;
+}
+
+export interface IntegrationCurrenciesDao {
+  /** How the provider writes this currency (`providerCode`); undefined if it does not take it. */
+  getByCurrency(
+    integrationId: number,
+    currencyId: number,
+    transaction?: Transaction,
+  ): Promise<IntegrationCurrencyRow | undefined>;
+  /** The system currency for a code the provider sent, for example a webhook. */
+  getByProviderCode(
+    integrationId: number,
+    providerCode: string,
+    transaction?: Transaction,
+  ): Promise<IntegrationCurrencyRow | undefined>;
+}
+
 export interface DataAccess {
   readonly userIdentities: UserIdentitiesDao;
   readonly customers: CustomersDao;
@@ -182,4 +237,7 @@ export interface DataAccess {
   readonly orders: OrdersDao;
   readonly orderItems: OrderItemsDao;
   readonly outboxEvents: OutboxEventsDao;
+  readonly integrations: IntegrationsDao;
+  readonly currencies: CurrenciesDao;
+  readonly integrationCurrencies: IntegrationCurrenciesDao;
 }

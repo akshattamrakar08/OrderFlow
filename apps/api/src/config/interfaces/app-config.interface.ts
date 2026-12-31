@@ -1,4 +1,4 @@
-import type { CACHE_DRIVER } from '@datastore';
+import type { CACHE_DRIVER, INTEGRATION_PROVIDER } from '@datastore';
 import type { LOG_LEVEL } from '@utility/logging';
 import type { COOKIE_SAME_SITE } from '../enums/config.enum';
 
@@ -46,6 +46,17 @@ export interface AppConfig {
       sameSite: COOKIE_SAME_SITE;
       domain?: string;
     };
+  };
+  payments: {
+    /** How long stock stays held for a customer who is paying; after that it goes back on sale. */
+    reservationTtlSeconds: number;
+    /** Which provider the system pays through: PAYMENT_PROVIDER in the environment. */
+    provider: INTEGRATION_PROVIDER;
+    /**
+     * Secret values by environment variable name. The `integrations` table says which names a
+     * provider needs; the values only ever come from the environment.
+     */
+    secrets: Partial<Record<string, string>>;
   };
   tls?: {
     keyPath: string;
