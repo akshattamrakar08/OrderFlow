@@ -49,6 +49,8 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
   [ERROR_CODE.ORDER_IDEMPOTENCY_KEY_REUSED]:
     'This request key was already used for a different order.',
 
+  [ERROR_CODE.ORDER_CURRENCY_NOT_SUPPORTED]: 'Orders cannot be placed in this currency right now.',
+
   [ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK]: 'There is not enough stock for this item.',
   [ERROR_CODE.INVENTORY_NOT_FOUND]: 'We could not find this item.',
   [ERROR_CODE.INVENTORY_SKU_TAKEN]: 'An item with this SKU already exists.',

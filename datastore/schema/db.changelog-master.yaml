@@ -41,3 +41,9 @@ databaseChangeLog:
   - include:
       file: changes/0014.changelog.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/0015.changelog.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/0016.changelog.sql
+      relativeToChangelogFile: true

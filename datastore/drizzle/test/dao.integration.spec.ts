@@ -1,9 +1,12 @@
-import { inArray } from 'drizzle-orm';
+import { inArray, like } from 'drizzle-orm';
 import {
   ADDRESS_RESOURCE_TYPE,
   ADDRESS_TYPE,
   BEHAVIOUR_TYPE,
+  CURRENCY_CODE,
   CUSTOMER_STATUS,
+  INTEGRATION_PROVIDER,
+  INTEGRATION_TYPE,
   SYSTEM_COMPONENT,
   USER_IDENTITY_STATUS,
 } from '../../enums/database.enum';
@@ -14,12 +17,14 @@ import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import { addressAssociations } from '../schema/address-associations.schema';
 import { addresses } from '../schema/addresses.schema';
 import { customers } from '../schema/customers.schema';
+import { inventory } from '../schema/inventory.schema';
 import { userIdentities } from '../schema/user-identities.schema';
 import { userIdentityAssociations } from '../schema/user-identity-associations.schema';
 
 const ACTOR_ID = 80_000_000_000_000;
 const by = { createdBy: ACTOR_ID, updatedBy: ACTOR_ID };
 const SUB = 'dao-test-sub';
+const SKU_PREFIX = 'dao-test-sku';
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
@@ -85,6 +90,7 @@ describe('DAOs (integration)', () => {
 
   afterEach(async () => {
     const { db } = connection;
+    await db.delete(inventory).where(like(inventory.sku, `${SKU_PREFIX}-%`));
     if (created.addressLinks.length) {
       await db
         .delete(addressAssociations)
@@ -384,6 +390,110 @@ describe('DAOs (integration)', () => {
           ACTOR_ID,
         ),
       ).toMatchObject({ addressType: ADDRESS_TYPE.BILLING });
+    });
+  });
+
+  describe('inventory optimistic lock', () => {
+    const newItem = (suffix: string, units: number) =>
+      dao.inventory.add({
+        ...by,
+        sku: `${SKU_PREFIX}-${suffix}`,
+        name: 'Test item',
+        quantity: units,
+        available: units,
+      });
+
+    it('starts at version 0 and adds 1 with every write', async () => {
+      const item = await newItem('bump', 5);
+      expect(item.version).toBe(0);
+      const renamed = await dao.inventory.update(item.id, { name: 'Renamed' }, ACTOR_ID);
+      expect(renamed?.version).toBe(1);
+      await dao.inventory.updateQuantity(item.id, 8, ACTOR_ID);
+      expect((await dao.inventory.getById(item.id))?.version).toBe(2);
+    });
+
+    it('reserves stock only for the caller that read the current version', async () => {
+      const item = await newItem('reserve', 5);
+      expect(await dao.inventory.reserve(item.id, 2, item.version, ACTOR_ID)).toBe(true);
+      expect(await dao.inventory.reserve(item.id, 2, item.version, ACTOR_ID)).toBe(false);
+      expect(await dao.inventory.getById(item.id)).toMatchObject({
+        quantity: 5,
+        available: 3,
+        reserved: 2,
+        version: 1,
+      });
+    });
+
+    it('lets only one of two concurrent reservations win', async () => {
+      const item = await newItem('race', 1);
+      const results = await Promise.all([
+        dao.inventory.reserve(item.id, 1, item.version, ACTOR_ID),
+        dao.inventory.reserve(item.id, 1, item.version, ACTOR_ID),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await dao.inventory.getById(item.id)).toMatchObject({ available: 0, reserved: 1 });
+    });
+
+    it('never reserves more than is available', async () => {
+      const item = await newItem('short', 2);
+      expect(await dao.inventory.reserve(item.id, 3, item.version, ACTOR_ID)).toBe(false);
+      expect((await dao.inventory.getById(item.id))?.version).toBe(0);
+    });
+
+    it('releases reserved stock and sells it', async () => {
+      const item = await newItem('flow', 4);
+      await dao.inventory.reserve(item.id, 3, item.version, ACTOR_ID);
+      expect(await dao.inventory.release(item.id, 1, ACTOR_ID)).toBe(true);
+      expect(await dao.inventory.sell(item.id, 2, ACTOR_ID)).toBe(true);
+      expect(await dao.inventory.getById(item.id)).toMatchObject({
+        quantity: 2,
+        available: 2,
+        reserved: 0,
+      });
+      expect(await dao.inventory.release(item.id, 1, ACTOR_ID)).toBe(false);
+      expect(await dao.inventory.sell(item.id, 1, ACTOR_ID)).toBe(false);
+    });
+  });
+
+  describe('integrations', () => {
+    it('has Stripe seeded as the payment provider, with its settings and secret names', async () => {
+      const stripe = await dao.integrations.getByProvider(
+        INTEGRATION_TYPE.PAYMENT,
+        INTEGRATION_PROVIDER.STRIPE,
+      );
+      expect(stripe).toMatchObject({ name: 'Stripe', provider: INTEGRATION_PROVIDER.STRIPE });
+      expect(stripe?.config).toMatchObject({ webhookToleranceSeconds: 300 });
+      expect(stripe?.secretEnvVars).toEqual({
+        secretKey: 'STRIPE_SECRET_KEY',
+        publishableKey: 'STRIPE_PUBLISHABLE_KEY',
+        webhookSecret: 'STRIPE_WEBHOOK_SECRET',
+      });
+    });
+  });
+
+  describe('currencies', () => {
+    it('has the rupee seeded as the one supported currency', async () => {
+      const inr = await dao.currencies.getByCode(CURRENCY_CODE.INR);
+      expect(inr).toMatchObject({
+        code: 'INR',
+        numericCode: 356,
+        minorUnitDigits: 2,
+        isSupported: 1,
+      });
+      expect(await dao.currencies.getById(inr!.id)).toMatchObject({ code: 'INR' });
+    });
+
+    it('maps the system currency to the code Stripe uses, and back', async () => {
+      const stripe = await dao.integrations.getByProvider(
+        INTEGRATION_TYPE.PAYMENT,
+        INTEGRATION_PROVIDER.STRIPE,
+      );
+      const inr = await dao.currencies.getByCode(CURRENCY_CODE.INR);
+      const forward = await dao.integrationCurrencies.getByCurrency(stripe!.id, inr!.id);
+      expect(forward?.providerCode).toBe('inr');
+      const back = await dao.integrationCurrencies.getByProviderCode(stripe!.id, 'inr');
+      expect(back?.currencyId).toBe(inr!.id);
+      expect(await dao.integrationCurrencies.getByProviderCode(stripe!.id, 'usd')).toBeUndefined();
     });
   });
 });

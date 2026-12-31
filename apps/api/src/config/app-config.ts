@@ -1,4 +1,4 @@
-import { CACHE_DRIVER } from '@datastore';
+import { CACHE_DRIVER, INTEGRATION_PROVIDER } from '@datastore';
 import { z } from 'zod';
 import { LOG_LEVEL } from '@utility/logging';
 import { ENV_VAR } from '../common/enums/runtime.enum';
@@ -13,6 +13,7 @@ const DEFAULT_SERVICE_NAME = 'orderflow-api';
 const DEFAULT_METRICS_HOST = '127.0.0.1';
 const DEFAULT_METRICS_PORT = 9464;
 const DEFAULT_AWS_REGION = 'us-east-1';
+const DEFAULT_RESERVATION_TTL_SECONDS = 300;
 
 const positiveInt = z.coerce.number().int().positive();
 const nonNegativeInt = z.coerce.number().int().min(0);
@@ -56,6 +57,11 @@ const envSchema = z.object({
   [ENV_VAR.COOKIE_DOMAIN]: requiredString.optional(),
   [ENV_VAR.TLS_KEY_PATH]: requiredString.optional(),
   [ENV_VAR.TLS_CERT_PATH]: requiredString.optional(),
+  [ENV_VAR.PAYMENT_PROVIDER]: z.enum(INTEGRATION_PROVIDER),
+  [ENV_VAR.RESERVATION_TTL_SECONDS]: positiveInt.default(DEFAULT_RESERVATION_TTL_SECONDS),
+  [ENV_VAR.STRIPE_SECRET_KEY]: requiredString.optional(),
+  [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: requiredString.optional(),
+  [ENV_VAR.STRIPE_WEBHOOK_SECRET]: requiredString.optional(),
 });
 
 /** Validates the environment once at startup and fails fast, listing every problem. */
@@ -68,6 +74,18 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
         path: [ENV_VAR.TLS_KEY_PATH],
       },
     )
+    .superRefine((values, context) => {
+      if (values[ENV_VAR.PAYMENT_PROVIDER] !== INTEGRATION_PROVIDER.STRIPE) return;
+      for (const name of [ENV_VAR.STRIPE_SECRET_KEY, ENV_VAR.STRIPE_WEBHOOK_SECRET] as const) {
+        if (!values[name]) {
+          context.addIssue({
+            code: 'custom',
+            message: `${name} is required when ${ENV_VAR.PAYMENT_PROVIDER} is ${INTEGRATION_PROVIDER.STRIPE}`,
+            path: [name],
+          });
+        }
+      }
+    })
     .safeParse(env);
   if (!result.success) {
     const problems = result.error.issues
@@ -114,6 +132,15 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
         secure: values[ENV_VAR.COOKIE_SECURE],
         sameSite: values[ENV_VAR.COOKIE_SAME_SITE],
         domain: values[ENV_VAR.COOKIE_DOMAIN],
+      },
+    },
+    payments: {
+      reservationTtlSeconds: values[ENV_VAR.RESERVATION_TTL_SECONDS],
+      provider: values[ENV_VAR.PAYMENT_PROVIDER],
+      secrets: {
+        [ENV_VAR.STRIPE_SECRET_KEY]: values[ENV_VAR.STRIPE_SECRET_KEY],
+        [ENV_VAR.STRIPE_PUBLISHABLE_KEY]: values[ENV_VAR.STRIPE_PUBLISHABLE_KEY],
+        [ENV_VAR.STRIPE_WEBHOOK_SECRET]: values[ENV_VAR.STRIPE_WEBHOOK_SECRET],
       },
     },
     tls:

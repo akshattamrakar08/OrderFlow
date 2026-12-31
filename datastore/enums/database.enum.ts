@@ -43,6 +43,21 @@ export enum WORKFLOW_STEP_STATUS {
   COMPENSATED = 'COMPENSATED',
 }
 
+/** Currencies the system knows by name. The `currencies` table holds the details. */
+export enum CURRENCY_CODE {
+  INR = 'INR',
+}
+
+/** What an integration is for. */
+export enum INTEGRATION_TYPE {
+  PAYMENT = 'PAYMENT',
+}
+
+/** The external services the system can talk to. Add a value, here and in the column, per new provider. */
+export enum INTEGRATION_PROVIDER {
+  STRIPE = 'STRIPE',
+}
+
 export enum ADDRESS_TYPE {
   SHIPPING = 'SHIPPING',
   BILLING = 'BILLING',

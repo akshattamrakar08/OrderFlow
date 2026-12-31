@@ -1,6 +1,9 @@
 import type { addressAssociations } from '../schema/address-associations.schema';
 import type { addresses } from '../schema/addresses.schema';
+import type { currencies } from '../schema/currencies.schema';
 import type { customers } from '../schema/customers.schema';
+import type { integrationCurrencies } from '../schema/integration-currencies.schema';
+import type { integrations } from '../schema/integrations.schema';
 import type { inventory } from '../schema/inventory.schema';
 import type { orderItems } from '../schema/order-items.schema';
 import type { orders } from '../schema/orders.schema';
@@ -23,6 +26,15 @@ export type NewOrderItemRow = typeof orderItems.$inferInsert;
 
 export type InventoryRow = typeof inventory.$inferSelect;
 export type NewInventoryRow = typeof inventory.$inferInsert;
+
+export type CurrencyRow = typeof currencies.$inferSelect;
+export type NewCurrencyRow = typeof currencies.$inferInsert;
+
+export type IntegrationCurrencyRow = typeof integrationCurrencies.$inferSelect;
+export type NewIntegrationCurrencyRow = typeof integrationCurrencies.$inferInsert;
+
+export type IntegrationRow = typeof integrations.$inferSelect;
+export type NewIntegrationRow = typeof integrations.$inferInsert;
 
 export type PaymentRow = typeof payments.$inferSelect;
 export type NewPaymentRow = typeof payments.$inferInsert;

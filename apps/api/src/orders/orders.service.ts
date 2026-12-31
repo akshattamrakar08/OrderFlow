@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { DatabaseConnection, OrderRow } from '@datastore';
-import { DatabaseError, OUTBOX_EVENT_TYPE } from '@datastore';
+import { CURRENCY_CODE, DatabaseError, OUTBOX_EVENT_TYPE } from '@datastore';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 import { currentTraceparent } from '@utility/telemetry';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
@@ -36,6 +36,13 @@ export class OrdersService {
       return earlier.id;
     }
 
+    const currency = await this.database.dao.currencies.getByCode(CURRENCY_CODE.INR);
+    if (!currency?.isSupported) {
+      throw new DomainError(
+        ERROR_CODE.ORDER_CURRENCY_NOT_SUPPORTED,
+        `Currency ${CURRENCY_CODE.INR} is not supported`,
+      );
+    }
     const items = await this.priceItems(request.items);
     const totalAmount = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
     const audit = { createdBy: actorId, updatedBy: actorId };
@@ -44,7 +51,14 @@ export class OrdersService {
     try {
       return await this.database.runInTransaction(async (transaction) => {
         const order = await orders.add(
-          { userIdentityId: actorId, totalAmount, idempotencyKey: key, requestHash, ...audit },
+          {
+            userIdentityId: actorId,
+            totalAmount,
+            currencyId: currency.id,
+            idempotencyKey: key,
+            requestHash,
+            ...audit,
+          },
           transaction,
         );
         await orderItems.addAll(
