@@ -19,30 +19,37 @@ export enum OUTBOX_EVENT_TYPE {
   ORDER_CREATED = 'ORDER_CREATED',
   INVENTORY_RESERVED = 'INVENTORY_RESERVED',
   INVENTORY_RESERVATION_FAILED = 'INVENTORY_RESERVATION_FAILED',
+  PAYMENT_INITIATED = 'PAYMENT_INITIATED',
   PAYMENT_SUCCEEDED = 'PAYMENT_SUCCEEDED',
   PAYMENT_FAILED = 'PAYMENT_FAILED',
+  PAYMENT_EXPIRED = 'PAYMENT_EXPIRED',
+  PAYMENT_REFUNDED = 'PAYMENT_REFUNDED',
   ORDER_CONFIRMED = 'ORDER_CONFIRMED',
   ORDER_CANCELLED = 'ORDER_CANCELLED',
+}
+
+/** Why an order was cancelled, carried in the `ORDER_CANCELLED` event so the email can say it. */
+export enum ORDER_CANCEL_REASON {
+  PAYMENT_FAILED = 'PAYMENT_FAILED',
+  PAYMENT_EXPIRED = 'PAYMENT_EXPIRED',
+}
+
+/** The ways an event can reach a customer. Each is a channel adapter in the notifications module. */
+export enum NOTIFICATION_CHANNEL {
+  EMAIL = 'EMAIL',
+}
+
+/** How one try to handle an outbox event ended. */
+export enum EVENT_LOG_STATUS {
+  SENT = 'SENT',
+  SKIPPED = 'SKIPPED',
+  FAILED = 'FAILED',
 }
 
 export enum CONSUMER {
   INVENTORY_WORKER = 'INVENTORY_WORKER',
   PAYMENT_WORKER = 'PAYMENT_WORKER',
   WORKFLOW_WORKER = 'WORKFLOW_WORKER',
-}
-
-export enum WORKFLOW_STATE {
-  RUNNING = 'RUNNING',
-  COMPENSATING = 'COMPENSATING',
-  COMPLETED = 'COMPLETED',
-  FAILED = 'FAILED',
-}
-
-export enum WORKFLOW_STEP_STATUS {
-  PENDING = 'PENDING',
-  SUCCEEDED = 'SUCCEEDED',
-  FAILED = 'FAILED',
-  COMPENSATED = 'COMPENSATED',
 }
 
 /** Currencies the system knows by name. The `currencies` table holds the details. */

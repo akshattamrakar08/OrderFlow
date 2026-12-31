@@ -192,7 +192,7 @@ describe('MySQL datastore (integration)', () => {
     const [rows] = await db.execute<{ table_name: string; auto_increment: string }[] & never>(
       sql`select table_name, auto_increment from information_schema.tables
           where table_schema = database() and table_name in
-          ('orders','order_items','inventory','payments','outbox_events','processed_messages','workflow_instances','user_identities','customers','user_identity_associations','system_users','addresses','address_associations')`,
+          ('orders','order_items','inventory','payments','outbox_events','processed_messages','user_identities','customers','user_identity_associations','system_users','addresses','address_associations')`,
     );
     const offsets = Object.fromEntries(
       (rows as unknown as { TABLE_NAME: string; AUTO_INCREMENT: string }[]).map((row) => [
@@ -207,7 +207,6 @@ describe('MySQL datastore (integration)', () => {
       payments: expect.any(Number),
       outbox_events: expect.any(Number),
       processed_messages: expect.any(Number),
-      workflow_instances: expect.any(Number),
       user_identities: expect.any(Number),
       customers: expect.any(Number),
       user_identity_associations: expect.any(Number),
@@ -222,7 +221,6 @@ describe('MySQL datastore (integration)', () => {
       payments: 4,
       outbox_events: 5,
       processed_messages: 6,
-      workflow_instances: 7,
       user_identities: 8,
       customers: 9,
       user_identity_associations: 10,

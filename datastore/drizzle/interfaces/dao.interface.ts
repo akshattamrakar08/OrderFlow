@@ -5,7 +5,10 @@ import type {
   CURRENCY_CODE,
   INTEGRATION_PROVIDER,
   INTEGRATION_TYPE,
+  NOTIFICATION_CHANNEL,
+  ORDER_CANCEL_REASON,
   ORDER_STATUS,
+  OUTBOX_EVENT_TYPE,
   PAYMENT_STATUS,
   SYSTEM_COMPONENT,
 } from '../../enums/database.enum';
@@ -27,7 +30,11 @@ import type {
   NewIntegrationUserMappingRow,
   NewPaymentRow,
   IntegrationUserMappingRow,
+  NewOutboxEventLogRow,
+  NotificationTemplateRow,
   NewOutboxEventRow,
+  OutboxEventLogRow,
+  OutboxEventRow,
   NewUserIdentityAssociationRow,
   NewUserIdentityRow,
   OrderItemRow,
@@ -279,6 +286,38 @@ export interface OrderItemsDao {
 
 export interface OutboxEventsDao {
   add(row: NewOutboxEventRow, transaction?: Transaction): Promise<void>;
+  /** Events not handled yet, oldest first, skipping those that already failed `maxAttempts` times. */
+  getPending(
+    limit: number,
+    maxAttempts: number,
+    transaction?: Transaction,
+  ): Promise<OutboxEventRow[]>;
+  /** Marks the event handled; false if another instance already did. */
+  markPublished(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
+  recordFailure(id: number, actorId: number, transaction?: Transaction): Promise<void>;
+}
+
+export interface NotificationTemplatesDao {
+  /**
+   * The live templates for an event, one per channel. For `ORDER_CANCELLED` pass the reason: each
+   * reason has its own template. Empty when the event tells the customer nothing.
+   */
+  getForEvent(
+    eventType: OUTBOX_EVENT_TYPE,
+    cancelReason?: ORDER_CANCEL_REASON,
+    transaction?: Transaction,
+  ): Promise<NotificationTemplateRow[]>;
+  /** The shared parts a channel's templates include (the layout's header, footer, button). */
+  getParts(
+    channel: NOTIFICATION_CHANNEL,
+    transaction?: Transaction,
+  ): Promise<NotificationTemplateRow[]>;
+}
+
+export interface OutboxEventLogsDao {
+  add(row: NewOutboxEventLogRow, transaction?: Transaction): Promise<void>;
+  /** Every try for one event, oldest first: what happened to it. */
+  getByEvent(outboxEventId: number, transaction?: Transaction): Promise<OutboxEventLogRow[]>;
 }
 
 export interface IntegrationsDao {
@@ -324,6 +363,8 @@ export interface DataAccess {
   readonly payments: PaymentsDao;
   readonly orderItems: OrderItemsDao;
   readonly outboxEvents: OutboxEventsDao;
+  readonly outboxEventLogs: OutboxEventLogsDao;
+  readonly notificationTemplates: NotificationTemplatesDao;
   readonly integrations: IntegrationsDao;
   readonly currencies: CurrenciesDao;
   readonly integrationCurrencies: IntegrationCurrenciesDao;

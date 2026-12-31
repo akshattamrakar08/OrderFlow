@@ -1,5 +1,6 @@
 import {
   bigint,
+  int,
   datetime,
   index,
   json,
@@ -20,6 +21,7 @@ export const outboxEvents = mysqlTable(
     type: mysqlEnum('type', enumValues(OUTBOX_EVENT_TYPE)).notNull(),
     payload: json('payload').$type<Record<string, unknown>>().notNull(),
     traceContext: varchar('trace_context', { length: 255 }),
+    attempts: int('attempts').notNull().default(0),
     publishedAt: datetime('published_at', { mode: 'date', fsp: 3 }),
     ...auditColumns(),
     archivedAt: datetime('archived_at', { mode: 'date', fsp: 3 }),

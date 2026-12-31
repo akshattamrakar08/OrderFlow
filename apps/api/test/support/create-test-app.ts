@@ -55,6 +55,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     },
     database: { host: 'unused', port: 1, user: 'u', password: 'p', database: 'd', poolSize: 1 },
     cache: { driver: CACHE_DRIVER.REDIS_PROTOCOL, host: 'unused', port: 1 },
+    notifications: { pollIntervalSeconds: 0, webBaseUrl: 'http://localhost:4200' },
     payments: {
       reservationTtlSeconds: 300,
       sweepIntervalSeconds: 0,

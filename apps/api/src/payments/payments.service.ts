@@ -4,6 +4,7 @@ import type { DatabaseConnection, PaymentRow, Transaction } from '@datastore';
 import {
   DatabaseError,
   INTEGRATION_TYPE,
+  ORDER_CANCEL_REASON,
   ORDER_STATUS,
   OUTBOX_EVENT_TYPE,
   PAYMENT_STATUS,
@@ -83,6 +84,7 @@ export class PaymentsService {
     let payment: PaymentRow;
     try {
       payment = await this.holdStockAndRecord(actorId, order.id, {
+        idempotencyKey: `${PAYMENT_KEY_PREFIX.PAYMENT}${order.id}-${order.createdAt.getTime()}`,
         amount: order.totalAmount,
         currencyId: order.currencyId,
         integrationId: integration.id,
@@ -168,12 +170,7 @@ export class PaymentsService {
         await this.giveUp(payment, PAYMENT_STATUS.FAILED, actorId);
         break;
       case PAYMENT_EVENT.REFUNDED:
-        await this.database.dao.payments.transition(
-          payment.id,
-          [PAYMENT_STATUS.REFUND_PENDING],
-          PAYMENT_STATUS.REFUNDED,
-          actorId,
-        );
+        await this.markRefunded(payment, actorId);
         break;
     }
     await this.announce(payment.id);
@@ -326,7 +323,7 @@ export class PaymentsService {
   private async holdStockAndRecord(
     actorId: number,
     orderId: number,
-    details: { amount: number; currencyId: number; integrationId: number },
+    details: { idempotencyKey: string; amount: number; currencyId: number; integrationId: number },
   ): Promise<PaymentRow> {
     const { orderItems } = this.database.dao;
     const items = await orderItems.getByOrderId(orderId);
@@ -334,17 +331,18 @@ export class PaymentsService {
       try {
         return await this.database.runInTransaction(async (transaction) => {
           await this.holdItems(items, actorId, transaction);
-          return this.database.dao.payments.add(
+          const payment = await this.database.dao.payments.add(
             {
               orderId,
               ...details,
-              idempotencyKey: `${PAYMENT_KEY_PREFIX.PAYMENT}${orderId}`,
               expiresAt: new Date(Date.now() + this.config.payments.reservationTtlSeconds * 1000),
               createdBy: actorId,
               updatedBy: actorId,
             },
             transaction,
           );
+          await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_INITIATED, payment, actorId, transaction);
+          return payment;
         });
       } catch (error) {
         const lostRace =
@@ -555,8 +553,17 @@ export class PaymentsService {
         actorId,
         transaction,
       );
-      await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_FAILED, payment, actorId, transaction);
-      await this.emit(OUTBOX_EVENT_TYPE.ORDER_CANCELLED, payment, actorId, transaction);
+      const ending =
+        to === PAYMENT_STATUS.EXPIRED
+          ? OUTBOX_EVENT_TYPE.PAYMENT_EXPIRED
+          : OUTBOX_EVENT_TYPE.PAYMENT_FAILED;
+      await this.emit(ending, payment, actorId, transaction);
+      await this.emit(OUTBOX_EVENT_TYPE.ORDER_CANCELLED, payment, actorId, transaction, {
+        reason:
+          to === PAYMENT_STATUS.EXPIRED
+            ? ORDER_CANCEL_REASON.PAYMENT_EXPIRED
+            : ORDER_CANCEL_REASON.PAYMENT_FAILED,
+      });
     });
   }
 
@@ -572,12 +579,23 @@ export class PaymentsService {
       return;
     }
     const actorId = await this.actors.getActorId(SYSTEM_COMPONENT.PAYMENT_WORKER);
-    await this.database.dao.payments.transition(
-      payment.id,
-      [PAYMENT_STATUS.REFUND_PENDING],
-      PAYMENT_STATUS.REFUNDED,
-      actorId,
-    );
+    await this.markRefunded(payment, actorId);
+  }
+
+  /** The money is back with the customer: record it once, with the event that tells them. */
+  private async markRefunded(payment: PaymentRow, actorId: number): Promise<void> {
+    await this.database.runInTransaction(async (transaction) => {
+      const moved = await this.database.dao.payments.transition(
+        payment.id,
+        [PAYMENT_STATUS.REFUND_PENDING],
+        PAYMENT_STATUS.REFUNDED,
+        actorId,
+        transaction,
+      );
+      if (moved) {
+        await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED, payment, actorId, transaction);
+      }
+    });
   }
 
   private async cancelAtProvider(payment: PaymentRow): Promise<void> {
@@ -597,6 +615,7 @@ export class PaymentsService {
     payment: PaymentRow,
     actorId: number,
     transaction: Transaction,
+    extra: Record<string, string> = {},
   ): Promise<void> {
     return this.database.dao.outboxEvents.add(
       {
@@ -606,6 +625,7 @@ export class PaymentsService {
           orderId: String(payment.orderId),
           paymentId: String(payment.id),
           amount: String(payment.amount),
+          ...extra,
         },
         traceContext: currentTraceparent(),
         createdBy: actorId,

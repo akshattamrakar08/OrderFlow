@@ -112,4 +112,32 @@ describe('loadAppConfig', () => {
       new RegExp(`${ENV_VAR.DB_HOST}.*${ENV_VAR.CACHE_PORT}`),
     );
   });
+
+  it('sends no email unless both the account and its password are set', () => {
+    expect(loadAppConfig(validEnv).notifications.email).toBeUndefined();
+    expect(() => loadAppConfig({ ...validEnv, [ENV_VAR.EMAIL_USER]: 'shop@gmail.com' })).toThrow(
+      /EMAIL_USER and EMAIL_APP_PASSWORD must be set together/,
+    );
+    const config = loadAppConfig({
+      ...validEnv,
+      [ENV_VAR.EMAIL_USER]: 'shop@gmail.com',
+      [ENV_VAR.EMAIL_APP_PASSWORD]: 'abcd efgh ijkl mnop',
+      [ENV_VAR.WEB_BASE_URL]: 'https://shop.example.com/',
+    });
+    expect(config.notifications).toMatchObject({
+      email: { user: 'shop@gmail.com', password: 'abcd efgh ijkl mnop', fromName: 'OrderFlow' },
+      webBaseUrl: 'https://shop.example.com',
+      pollIntervalSeconds: 5,
+    });
+  });
+
+  it('treats an empty value as not set', () => {
+    const config = loadAppConfig({
+      ...validEnv,
+      [ENV_VAR.EMAIL_USER]: '',
+      [ENV_VAR.EMAIL_APP_PASSWORD]: '',
+      [ENV_VAR.COOKIE_DOMAIN]: '',
+    });
+    expect(config.notifications.email).toBeUndefined();
+  });
 });

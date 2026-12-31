@@ -177,3 +177,25 @@ On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional dr
 ## Layout
 
 Feature modules live in `src/<module>/` (controller, service, `dto/`, `enums/`, `interfaces/`). `src/config/` validates the environment, `src/datastore/` creates the MySQL and Valkey connections from `@datastore` (modules that need them import `DatastoreModule`), and `src/common/` holds code specific to this app. Code every app needs (BigInt handling, `DomainError`, the exception filter, graceful shutdown, logging and telemetry setup) lives in [`utility/`](../../utility/README.md). See `.claude/CODE_STANDARDS.md`.
+
+### Notifications and the outbox
+
+Order and payment changes write an event to `outbox_events` in the same transaction as the change. `OutboxPublisher` (`src/notifications`) reads pending events every `OUTBOX_POLL_INTERVAL_SECONDS` (5; 0 turns it off), oldest first, and hands each to `NotificationsService`. It never overlaps itself and stops on shutdown; without an email account it does nothing, so events wait in the outbox.
+
+**Design.** The service turns an event into one channel-neutral `Notification` (the event type, the recipient, the order with raw amounts and dates, links) and gives it to every `NotificationChannel`. A channel is an adapter that decides how to say it and whether to: `EmailChannel` today (wording and layout come from a row of `notification_templates`). A websocket or mobile push is a new class implementing `NotificationChannel`, provided in `NotificationsModule` and added to the `NOTIFICATION_CHANNELS` list; nothing else changes. Whether a customer allows a channel is data the service passes (`recipient.allows`); the channel applies it.
+
+**Event log.** Every try to handle an event is written to `outbox_event_logs` (the publisher, after the handling, never in a request): the event, the `channel` (`EMAIL`, or empty when nothing was to be sent), `status` (`SENT`, `SKIPPED`, `FAILED`), the `attempt` number, a `detail` (the skip reason, or the error with addresses hidden), and how long it took in `duration_ms`. So "what happened to event 123?" is `SELECT * FROM outbox_event_logs WHERE outbox_event_id = 123`. Rows are archived, never deleted. The log also stops a repeat: a retry skips a channel that already sent that event.
+
+An event is marked handled (`published_at`) only when no channel failed. A failure adds to `outbox_events.attempts`, is tried again next round, and after 5 stays in the table for a person to look at (`FAILED` rows in the log say why).
+
+| Event               | Notification                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ORDER_CREATED`     | We received your order, with a **Pay now** link                                                                |
+| `PAYMENT_INITIATED` | Your items are on hold until `expiresAt`, with a **Complete payment** link                                     |
+| `ORDER_CONFIRMED`   | Payment received, order confirmed                                                                              |
+| `ORDER_CANCELLED`   | The order was cancelled, and why: the payment did not go through, or the time to pay ran out (nothing charged) |
+| `PAYMENT_REFUNDED`  | The money went back                                                                                            |
+
+`PAYMENT_SUCCEEDED`, `PAYMENT_FAILED`, `PAYMENT_EXPIRED` and the inventory events send nothing (logged as `SKIPPED` / `NO_NOTIFICATION`), because the notification of the event that explains them already covers them. A customer who turned off `notify_by_email`, or an identity with no email address, gets no email (`SKIPPED` / `OPTED_OUT`, `NO_ADDRESS`).
+
+**Templates** live in the table `notification_templates`, not in files. The service looks one up by event type and channel (`getForEvent`); `ORDER_CANCELLED` has one row per `cancel_reason` (`PAYMENT_FAILED`, `PAYMENT_EXPIRED`), so the wording follows why the order was cancelled. A row holds EJS `subject`, `heading`, `preheader` and `body`; rows with no `event_type` are shared parts (`_header`, `_footer`, `_paragraph`, `_order`, `_button`) that bodies include. To change wording, add a changelog or edit the row; a new channel gets its own rows with its own `channel`. Email bodies use a table layout and inline styles only (no `<style>`, flex, grid or variables), so they look the same in Gmail, Outlook and phone clients, and every value is HTML-escaped. Each has a plain text twin. An event with no template is logged as skipped (`NO_TEMPLATE`). Sending uses a Gmail account with an **app password** (Google account, 2-Step Verification on, then App passwords): set `EMAIL_USER` and `EMAIL_APP_PASSWORD` in `.env`, and optionally `EMAIL_FROM_NAME` (OrderFlow) and `WEB_BASE_URL` (http://localhost:4200, for the links). The first start after setting them emails any events that were waiting.

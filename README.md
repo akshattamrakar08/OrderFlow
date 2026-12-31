@@ -15,7 +15,8 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 | Customer addresses API (`/customers/me/addresses`: add, list, get, update, delete)                                   | Working       |
 | Inventory API (`/inventory`: add, list, details, update, remove) and its pages in the web app                        | Working       |
 | Web app (Angular, mobile first; `apps/web`): register, sign in, profile, addresses                                   | Working       |
-| Outbox publisher, workers, workflow                                                                                  | Not built yet |
+| Outbox publisher with order and payment emails (Gmail, EJS templates)                                                | Working       |
+| Inventory and payment workers                                                                                        | Not built yet |
 | Orders API (`POST /orders`, `GET /orders/:id`), saved as `PENDING` with an outbox event                              | Working       |
 | OpenTelemetry, Prometheus, Grafana, CI, tests                                                                        | Working       |
 | Customer lifecycle: register, confirm, login, refresh, logout, get, update, delete (Cognito, cookie sessions, HTTPS) | Working       |
@@ -43,7 +44,7 @@ orderflow/
 └── .nvmrc                    Node 24
 ```
 
-Planned, not created yet (see the standards): `apps/outbox-publisher`, `apps/inventory-worker`, `apps/payment-worker`, `apps/workflow-worker`, and shared `libs/` (`common`, `events`, `messaging`).
+Planned, not created yet (see the standards): `apps/outbox-publisher`, `apps/inventory-worker`, `apps/payment-worker`, and shared `libs/` (`common`, `events`, `messaging`).
 
 ### What each part is for
 
