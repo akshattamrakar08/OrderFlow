@@ -49,6 +49,11 @@ describe('payments (integration: real MySQL, fake provider)', () => {
         clientSecret: 's',
       }),
     ),
+    ensureCustomer: jest.fn((userId: number) =>
+      Promise.resolve(`${PREFIX}-cus-${Date.now()}-${userId}`),
+    ),
+    listMethods: jest.fn().mockResolvedValue([]),
+    createCustomerSession: jest.fn().mockResolvedValue('cuss'),
     getClientSecret: jest.fn().mockResolvedValue('s'),
     cancel: jest.fn().mockResolvedValue(undefined),
     refund: jest.fn().mockResolvedValue(undefined),

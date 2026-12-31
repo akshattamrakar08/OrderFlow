@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, MessageEvent, Param, Post, Query, Sse } from '@nestjs/common';
+import { map, Observable } from 'rxjs';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -10,7 +11,10 @@ import { COOKIE_NAME } from '../users/enums/auth.enum';
 import { CurrentUser } from '../users/decorators/current-user.decorator';
 import type { SessionUser } from '../users/interfaces/users.interface';
 import {
+  ListPaymentsQueryDto,
   OrderPaymentParamDto,
+  PaymentPageResponseDto,
+  SavedMethodsResponseDto,
   PaymentResponseDto,
   StartPaymentRequestDto,
   StartPaymentResponseDto,
@@ -39,6 +43,26 @@ export class PaymentsController {
     return this.payments.start(user.identityId, orderId);
   }
 
+  @Get()
+  @ApiOperation({ summary: 'Your payments, newest first' })
+  @ApiOkResponse({ type: PaymentPageResponseDto })
+  list(
+    @CurrentUser() user: SessionUser,
+    @Query() { limit, offset }: ListPaymentsQueryDto,
+  ): Promise<PaymentPageResponseDto> {
+    return this.payments.list(user.identityId, limit, offset);
+  }
+
+  @Get(PAYMENT_ROUTE.METHODS)
+  @ApiOperation({
+    summary: 'Your saved cards',
+    description: 'Only what identifies a card (brand, last four digits, expiry), never the number.',
+  })
+  @ApiOkResponse({ type: SavedMethodsResponseDto })
+  methods(@CurrentUser() user: SessionUser): Promise<SavedMethodsResponseDto> {
+    return this.payments.listMethods(user.identityId);
+  }
+
   @Get(`${PAYMENT_ROUTE.ORDER}/:orderId`)
   @ApiOperation({ summary: 'The payment of one of your orders and its status' })
   @ApiOkResponse({ type: PaymentResponseDto })
@@ -47,5 +71,20 @@ export class PaymentsController {
     @Param() { orderId }: OrderPaymentParamDto,
   ): Promise<PaymentResponseDto> {
     return this.payments.getForOrder(user.identityId, orderId);
+  }
+
+  @Sse(`${PAYMENT_ROUTE.ORDER}/:orderId/${PAYMENT_ROUTE.EVENTS}`)
+  @ApiOperation({
+    summary: 'Follow the payment of one of your orders as it changes',
+    description:
+      'A stream of `{ "status": ... }` events: the status now, then each change, closing once ' +
+      'the payment is final. The server pushes it when the provider confirms; no polling.',
+  })
+  async events(
+    @CurrentUser() user: SessionUser,
+    @Param() { orderId }: OrderPaymentParamDto,
+  ): Promise<Observable<MessageEvent>> {
+    const statuses = await this.payments.watchStatus(user.identityId, orderId);
+    return statuses.pipe(map((status) => ({ data: { status } })));
   }
 }

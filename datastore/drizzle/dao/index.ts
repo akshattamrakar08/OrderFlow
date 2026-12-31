@@ -11,6 +11,7 @@ import { InventoryDrizzleDao } from './inventory.dao';
 import { OrderItemsDrizzleDao } from './order-items.dao';
 import { OrdersDrizzleDao } from './orders.dao';
 import { OutboxEventsDrizzleDao } from './outbox-events.dao';
+import { IntegrationUserMappingsDrizzleDao } from './integration-user-mappings.dao';
 import { PaymentsDrizzleDao } from './payments.dao';
 import { SystemUsersDrizzleDao } from './system-users.dao';
 import { UserIdentitiesDrizzleDao } from './user-identities.dao';
@@ -26,6 +27,7 @@ export function createDataAccess(db: DrizzleDatabase, logger: DatabaseLogger): D
     addressAssociations: new AddressAssociationsDrizzleDao(db, logger),
     inventory: new InventoryDrizzleDao(db, logger),
     orders: new OrdersDrizzleDao(db, logger),
+    integrationUserMappings: new IntegrationUserMappingsDrizzleDao(db, logger),
     payments: new PaymentsDrizzleDao(db, logger),
     orderItems: new OrderItemsDrizzleDao(db, logger),
     outboxEvents: new OutboxEventsDrizzleDao(db, logger),

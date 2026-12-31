@@ -2,6 +2,7 @@ import { INTEGRATION_PROVIDER, ORDER_STATUS, OUTBOX_EVENT_TYPE, PAYMENT_STATUS }
 import { ERROR_CODE } from '@utility/errors';
 import { ENV_VAR } from '../common/enums/runtime.enum';
 import { PAYMENT_EVENT } from './enums/payments.enum';
+import { PaymentStatusFeed } from './payment-status-feed.service';
 import { PaymentsService } from './payments.service';
 
 const USER = 80_000_000_000_001;
@@ -65,6 +66,12 @@ function setup() {
       transition: jest.fn().mockResolvedValue(true),
       getExpired: jest.fn().mockResolvedValue([]),
       getByStatus: jest.fn().mockResolvedValue([]),
+      getByUser: jest.fn().mockResolvedValue([]),
+      countByUser: jest.fn().mockResolvedValue(0),
+    },
+    integrationUserMappings: {
+      getByUser: jest.fn().mockResolvedValue({ providerRef: 'cus_1' }),
+      add: jest.fn().mockResolvedValue({}),
     },
     integrations: { getByProvider: jest.fn().mockResolvedValue({ id: 7 }) },
     integrationCurrencies: {
@@ -83,6 +90,9 @@ function setup() {
     provider: INTEGRATION_PROVIDER.STRIPE,
     createPayment: jest.fn().mockResolvedValue({ providerRef: 'pi_1', clientSecret: 'secret_1' }),
     getClientSecret: jest.fn().mockResolvedValue('secret_again'),
+    ensureCustomer: jest.fn().mockResolvedValue('cus_new'),
+    listMethods: jest.fn().mockResolvedValue([]),
+    createCustomerSession: jest.fn().mockResolvedValue('cuss_secret'),
     cancel: jest.fn().mockResolvedValue(undefined),
     refund: jest.fn().mockResolvedValue(undefined),
     parseEvent: jest.fn(),
@@ -94,13 +104,15 @@ function setup() {
     },
   };
   const actors = { getActorId: jest.fn().mockResolvedValue(WORKER) };
+  const feed = new PaymentStatusFeed();
   const service = new PaymentsService(
     database as never,
     config as never,
     adapter as never,
     actors as never,
+    feed,
   );
-  return { dao, database, adapter, service };
+  return { dao, database, adapter, feed, service };
 }
 
 function eventTypes(dao: ReturnType<typeof setup>['dao']): string[] {
@@ -436,6 +448,114 @@ describe('PaymentsService', () => {
       const { service } = setup();
       await expect(service.getForOrder(USER, 10)).rejects.toMatchObject({
         code: ERROR_CODE.PAYMENT_NOT_FOUND,
+      });
+    });
+  });
+
+  describe('list', () => {
+    it('pages your payments with their currency and date', async () => {
+      const { dao, service } = setup();
+      dao.payments.getByUser.mockResolvedValue([payment(), payment({ id: 41 })]);
+      dao.payments.countByUser.mockResolvedValue(5);
+      const page = await service.list(USER, 2, 0);
+      expect(dao.payments.getByUser).toHaveBeenCalledWith(USER, 2, 0);
+      expect(page).toMatchObject({ total: 5, limit: 2, offset: 0 });
+      expect(page.items.map((item) => item.id)).toEqual([40, 41]);
+      expect(page.items[0]).toMatchObject({ currency: 'INR' });
+      expect(page.items[0]).not.toHaveProperty('clientSecret');
+    });
+
+    it('is empty for someone who has not paid yet', async () => {
+      const { service } = setup();
+      expect(await service.list(USER)).toMatchObject({ items: [], total: 0 });
+    });
+  });
+
+  describe('saved cards and the customer', () => {
+    it('attaches the customer to the payment and offers to save a new card', async () => {
+      const { adapter, service } = setup();
+      const started = await service.start(USER, 10);
+      expect(adapter.createPayment).toHaveBeenCalledWith(
+        expect.objectContaining({ customerRef: 'cus_1' }),
+      );
+      expect(adapter.createCustomerSession).toHaveBeenCalledWith('cus_1');
+      expect(started.customerSessionSecret).toBe('cuss_secret');
+    });
+
+    it('creates the provider customer the first time and remembers it', async () => {
+      const { dao, adapter, service } = setup();
+      dao.integrationUserMappings.getByUser.mockResolvedValue(undefined);
+      await service.start(USER, 10);
+      expect(adapter.ensureCustomer).toHaveBeenCalledWith(USER);
+      expect(dao.integrationUserMappings.add).toHaveBeenCalledWith(
+        expect.objectContaining({ userIdentityId: USER, providerRef: 'cus_new' }),
+      );
+    });
+
+    it('lists no cards for someone who has never paid, without calling the provider', async () => {
+      const { dao, adapter, service } = setup();
+      dao.integrationUserMappings.getByUser.mockResolvedValue(undefined);
+      expect(await service.listMethods(USER)).toEqual({ items: [] });
+      expect(adapter.listMethods).not.toHaveBeenCalled();
+    });
+
+    it('lists the saved cards of the customer', async () => {
+      const { adapter, service } = setup();
+      const card = { id: 'pm_1', brand: 'visa', last4: '4242', expiryMonth: 4, expiryYear: 2036 };
+      adapter.listMethods.mockResolvedValue([card]);
+      expect(await service.listMethods(USER)).toEqual({ items: [card] });
+      expect(adapter.listMethods).toHaveBeenCalledWith('cus_1');
+    });
+  });
+
+  describe('webhook announcements', () => {
+    it('tells those watching when the webhook settles the payment', async () => {
+      const { dao, adapter, feed, service } = setup();
+      adapter.parseEvent.mockReturnValue({ type: PAYMENT_EVENT.SUCCEEDED, providerRef: 'pi_1' });
+      dao.payments.getByProviderRef.mockResolvedValue(payment());
+      dao.payments.getById.mockResolvedValue(payment({ status: PAYMENT_STATUS.SUCCEEDED }));
+      const published = jest.spyOn(feed, 'publish');
+      await service.handleWebhook(Buffer.from('{}'), 'sig');
+      expect(published).toHaveBeenCalledWith(10, PAYMENT_STATUS.SUCCEEDED);
+    });
+  });
+
+  describe('watchStatus', () => {
+    const collect = async (service: PaymentsService) => {
+      const seen: PAYMENT_STATUS[] = [];
+      const stream = await service.watchStatus(USER, 10);
+      return {
+        seen,
+        done: new Promise<void>((resolve) =>
+          stream.subscribe({ next: (s) => seen.push(s), complete: resolve }),
+        ),
+      };
+    };
+
+    it('says the current status and ends at once when it is already final', async () => {
+      const { dao, service } = setup();
+      dao.payments.getByOrderId.mockResolvedValue(payment({ status: PAYMENT_STATUS.SUCCEEDED }));
+      const { seen, done } = await collect(service);
+      await done;
+      expect(seen).toEqual([PAYMENT_STATUS.SUCCEEDED]);
+    });
+
+    it('pushes the change the webhook makes and then ends', async () => {
+      const { dao, feed, service } = setup();
+      dao.payments.getByOrderId.mockResolvedValue(payment());
+      const { seen, done } = await collect(service);
+      feed.publish(10, PAYMENT_STATUS.SUCCEEDED);
+      await done;
+      expect(seen).toEqual([PAYMENT_STATUS.PENDING, PAYMENT_STATUS.SUCCEEDED]);
+    });
+
+    it('does not show it to someone else or for an order without a payment', async () => {
+      const { service } = setup();
+      await expect(service.watchStatus(USER, 10)).rejects.toMatchObject({
+        code: ERROR_CODE.PAYMENT_NOT_FOUND,
+      });
+      await expect(service.watchStatus(USER + 1, 10)).rejects.toMatchObject({
+        code: ERROR_CODE.ORDER_NOT_FOUND,
       });
     });
   });
