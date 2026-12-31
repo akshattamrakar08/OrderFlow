@@ -1,0 +1,13 @@
+@for (glyph of glyphs(); track glyph.id) {
+  @if (glyph.digit !== null) {
+    <span class="col" aria-hidden="true">
+      <span class="strip" [style.--d]="glyph.digit">
+        @for (digit of digits; track digit) {
+          <span>{{ digit }}</span>
+        }
+      </span>
+    </span>
+  } @else {
+    <span class="sym" aria-hidden="true">{{ glyph.char }}</span>
+  }
+}

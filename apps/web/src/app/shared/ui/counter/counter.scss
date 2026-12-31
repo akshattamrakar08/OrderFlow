@@ -1,0 +1,21 @@
+:host {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.col {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--d, 0) * -1lh));
+  transition: transform var(--dur-3) var(--ease);
+}
+
+.sym {
+  white-space: pre;
+}

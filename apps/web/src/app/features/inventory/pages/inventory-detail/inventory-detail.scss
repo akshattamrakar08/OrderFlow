@@ -1,0 +1,74 @@
+.skeletons {
+  margin-top: var(--s-2);
+}
+
+header {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-1);
+  margin-bottom: var(--s-4);
+
+  .sku {
+    font-size: var(--fs-2);
+  }
+
+  .chip {
+    margin-top: var(--s-2);
+  }
+}
+
+.title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+  width: 100%;
+
+  .t-title {
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    flex: none;
+    margin: -4px -8px 0 0;
+  }
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.stat {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-2);
+
+  .number {
+    font-size: var(--fs-4);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .label {
+    font-size: var(--fs-1);
+  }
+}
+
+.info {
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-1);
+
+  .desc {
+    padding: 0 var(--s-3) var(--s-3);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+}
+
+.remove {
+  width: 100%;
+}

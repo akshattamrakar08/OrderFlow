@@ -1,0 +1,166 @@
+<app-pull-to-refresh [busy]="paged.refreshing()" (refresh)="paged.reload()">
+  <div class="page">
+    <h1 class="t-title">Inventory</h1>
+    <p class="muted">
+      @if (paged.loading()) {
+        Items and their stock.
+      } @else {
+        {{ paged.total() }} {{ paged.total() === 1 ? 'item' : 'items' }}
+      }
+    </p>
+
+    @if (paged.items().length > 0) {
+      <label class="search">
+        <app-icon name="search" [size]="20" />
+        <input
+          type="search"
+          placeholder="Search name or SKU"
+          aria-label="Search inventory"
+          autocomplete="off"
+          [value]="query()"
+          (input)="search($event)"
+        />
+      </label>
+    }
+
+    @if (paged.items().length > 1) {
+      <div class="segmented sort" role="radiogroup" aria-label="Sort by">
+        @for (option of sortKeys; track option.key) {
+          <label>
+            <input
+              type="radio"
+              name="sort"
+              [value]="option.key"
+              [checked]="sort() === option.key"
+              (change)="sort.set(option.key)"
+            />
+            {{ option.label }}
+          </label>
+        }
+      </div>
+    }
+
+    <app-list-state
+      [loading]="paged.loading()"
+      [error]="paged.loadError()"
+      [empty]="visible().length === 0"
+      [placeholders]="4"
+      placeholderHeight="88px"
+      (retry)="paged.reload()"
+    >
+      <ng-container ngProjectAs="[empty]">
+        @if (paged.items().length === 0) {
+          <img src="img/empty-stock.svg" alt="" width="240" height="180" />
+          <p class="t-strong">No items yet</p>
+          <p class="muted">Add your first item to start tracking stock.</p>
+          <button appButton (click)="openAdd()">
+            <app-icon name="plus" [size]="20" /> Add item
+          </button>
+        } @else {
+          <p class="muted">Nothing matches “{{ query() }}”.</p>
+        }
+      </ng-container>
+      <ul class="list" appFlip>
+        @for (item of visible(); track item.id; let i = $index) {
+          <li
+            class="swipe-item"
+            [attr.data-flip]="item.id"
+            animate.enter="enter-up"
+            animate.leave="leave-fade"
+            [style.--i]="i"
+          >
+            <div class="swipe-actions">
+              <button
+                appButton
+                variant="icon"
+                class="danger"
+                aria-label="Remove item"
+                (click)="remove(item)"
+              >
+                <app-icon name="trash-2" />
+              </button>
+            </div>
+
+            <article
+              class="card row press"
+              appSpotlight
+              appSwipeRow
+              [actionsWidth]="72"
+              (click)="open(item)"
+            >
+              <div class="main">
+                <strong class="name">{{ item.name }}</strong>
+                <span class="sku muted">
+                  {{ item.sku }} ·
+                  {{ item.unitPrice === null ? 'No price' : money(item.unitPrice) }}
+                </span>
+                <span class="chip" [attr.data-level]="stockLevel(item.available)">
+                  {{ stockLabel[stockLevel(item.available)] }}
+                </span>
+              </div>
+              <div class="qty">
+                <span class="number">{{ item.available }}</span>
+                <span class="unit muted">available</span>
+              </div>
+              <button
+                type="button"
+                class="more-toggle press"
+                [attr.aria-expanded]="expanded() === item.id"
+                [attr.aria-label]="'Details for ' + item.name"
+                (click)="toggle(item); $event.stopPropagation()"
+              >
+                <app-icon-morph
+                  from="plus"
+                  to="minus"
+                  [active]="expanded() === item.id"
+                  [size]="20"
+                />
+              </button>
+            </article>
+            <app-expand [open]="expanded() === item.id">
+              <dl class="facts">
+                <div>
+                  <dt>On hand</dt>
+                  <dd>{{ item.quantity }}</dd>
+                </div>
+                <div>
+                  <dt>Reserved</dt>
+                  <dd>{{ item.reserved }}</dd>
+                </div>
+                @if (item.description) {
+                  <div class="wide">
+                    <dt>About</dt>
+                    <dd>{{ item.description }}</dd>
+                  </div>
+                }
+              </dl>
+            </app-expand>
+          </li>
+        }
+      </ul>
+
+      @if (paged.hasMore() && !query()) {
+        <button
+          class="more"
+          appButton
+          variant="ghost"
+          [loading]="paged.loadingMore()"
+          (click)="paged.more()"
+        >
+          Load more
+        </button>
+      }
+    </app-list-state>
+  </div>
+</app-pull-to-refresh>
+
+<button class="fab press" aria-label="Add item" (click)="openAdd()">
+  <app-icon name="plus" [size]="26" />
+</button>
+
+<app-sheet heading="New item" [(open)]="sheetOpen">
+  <app-inventory-form [error]="formError()" (submitted)="save($event)" />
+
+  <button sheetFooter appButton variant="ghost" (click)="sheetOpen.set(false)">Cancel</button>
+  <button sheetFooter appButton [loading]="saving()" (click)="submit()">Add item</button>
+</app-sheet>

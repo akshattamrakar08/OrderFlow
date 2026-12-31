@@ -1,0 +1,85 @@
+:host {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--s-2));
+  left: 0;
+  right: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--s-3);
+  pointer-events: none;
+}
+
+.stack {
+  display: grid;
+  gap: var(--s-2);
+  width: min(432px, 100%);
+}
+
+.toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--s-6);
+  padding: 0 var(--s-2) 0 var(--s-3);
+  overflow: hidden;
+  border-radius: var(--radius);
+  pointer-events: auto;
+
+  app-icon {
+    flex: none;
+    color: var(--ok);
+  }
+
+  &[data-kind='error'] app-icon {
+    color: var(--danger);
+  }
+
+  &[data-kind='info'] app-icon {
+    color: var(--accent);
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s-2) 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+}
+
+.action {
+  flex: none;
+  height: var(--s-5);
+  padding: 0 var(--s-3);
+  font: inherit;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: var(--s-2);
+}
+
+/* The countdown to the message closing: a one-off timed run, so it is the one place a keyframe fits. */
+.life {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.6;
+  transform-origin: left;
+  animation: drain var(--life, 3500ms) linear forwards;
+}
+
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}

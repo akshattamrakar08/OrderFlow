@@ -20,11 +20,11 @@ The dev server forwards `/auth`, `/customers`, `/inventory`, `/orders` and `/hea
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm start` | Dev server on port 4200 |
+| Command         | Purpose                                                    |
+| --------------- | ---------------------------------------------------------- |
+| `npm start`     | Dev server on port 4200                                    |
 | `npm run build` | Production build in `dist/web` (about 90 kB over the wire) |
-| `npm test` | Unit tests (Vitest) |
+| `npm test`      | Unit tests (Vitest)                                        |
 
 ## Conventions
 
@@ -36,20 +36,33 @@ The dev server forwards `/auth`, `/customers`, `/inventory`, `/orders` and `/hea
 
 ## Layout
 
-- `src/styles` design tokens (light and dark), base styles, controls and motion
-- `src/app/core` theme, navigation list, haptics, toasts, confirm, loading counter, session, interceptors, guards, and `api/` (typed API calls)
-- `src/app/ui` shared pieces: `icon`, `spinner` (ring, dots, bars, pulse), `skeleton`, `button`, `top-progress`, `toast-host`, `sheet`, `confirm-host`, `pull-to-refresh`, `password-field`, `stepper`, and the `swipe-row` directive
+- `src/styles` design tokens (light and dark), the shared design language, base styles, controls and motion. The rules are in [DESIGN.md](DESIGN.md) and are checked by `src/design-language.spec.ts`
+- `src/app/core` what the whole app shares, one folder per kind of thing, like the API:
+  `constants/` (API paths and headers, navigation, countries), `enums/`, `interfaces/` (API result
+  shapes, account), `services/` (`ApiClient`, session, theme, toast, confirm, haptics, loading),
+  `interceptors/` (`apiInterceptor` base address and headers, `loadingInterceptor`,
+  `authInterceptor` refresh on 401), `guards/`, `utils/` (money, API errors, `PagedList`)
+- `src/app/shared` pieces any feature can use: `ui/` (components such as `button`, `sheet`,
+  `list-state`, `counter`, `add-control`, `icon`) and `directives/` (`swipe-row`, `spotlight`,
+  `tilt`, `flip`, `draggable`)
+- `src/app/features/<feature>` one folder per area, loaded lazily from `app.routes.ts`, with the same
+  kinds of folder as the API: `pages/`, `components/`, `services/` (the feature's API calls),
+  `interfaces/`, `enums/`, `constants/`
 - `src/app/layout` the shell: sidebar on desktop, top bar and tab bar on phones
-- `src/app/pages` one folder per page, loaded lazily from `app.routes.ts`
+- Imports: `@core/*`, `@shared/*` and `@features/<feature>/*` across areas, relative paths inside one.
+  Features do not import each other's pages; `core` and `shared` never import a feature.
+- API calls: a feature service injects `ApiClient` and names a path from `API_PATH`; it never builds
+  `HttpClient` calls itself. Cross-cutting concerns (base address, headers, loading bar, token
+  refresh) are interceptors.
 
 ## Loaders
 
-| Case | Loader |
-| --- | --- |
-| Any request or page change | thin bar at the top (`top-progress`), shown after a short delay so quick calls do not flash it |
-| A list loading for the first time | skeleton cards |
-| A button waiting for the server | spinner over the label, which keeps the button width |
-| Pull to refresh | spinner in the pull bubble |
+| Case                              | Loader                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Any request or page change        | thin bar at the top (`top-progress`), shown after a short delay so quick calls do not flash it |
+| A list loading for the first time | skeleton cards                                                                                 |
+| A button waiting for the server   | spinner over the label, which keeps the button width                                           |
+| Pull to refresh                   | spinner in the pull bubble                                                                     |
 
 ## Sign-in and sessions
 

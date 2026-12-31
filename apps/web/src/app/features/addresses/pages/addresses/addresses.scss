@@ -1,0 +1,16 @@
+.row {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  font-size: var(--fs-2);
+
+  strong {
+    font-size: var(--fs-2);
+  }
+}
+
+.tags {
+  display: flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}

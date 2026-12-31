@@ -1,0 +1,4 @@
+export enum ADDRESS_TYPE {
+  SHIPPING = 'SHIPPING',
+  BILLING = 'BILLING',
+}

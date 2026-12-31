@@ -32,13 +32,17 @@ describe('App', () => {
     expect(links).toEqual(['Overview', 'Orders', 'Inventory', 'Payments', 'Addresses', 'Profile']);
   });
 
-  it('has the global loading bar, toasts and confirm sheet', () => {
+  it('has the global loading bar, toasts and confirm sheet', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+    await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-top-progress')).not.toBeNull();
-    expect(element.querySelector('app-toast-host')).not.toBeNull();
-    expect(element.querySelector('app-confirm-host')).not.toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element.querySelector('app-toast-host')).not.toBeNull();
+      expect(element.querySelector('app-confirm-host')).not.toBeNull();
+    });
   });
 
   it('sends a signed-out visitor to the login page', async () => {

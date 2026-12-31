@@ -1,0 +1,20 @@
+.title {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin: var(--s-1) 0 var(--s-4);
+}
+
+.form button[type='submit'] {
+  width: 100%;
+}
+
+.foot {
+  margin-top: var(--s-4);
+  font-size: var(--fs-2);
+  line-height: 1.9;
+  text-align: center;
+}

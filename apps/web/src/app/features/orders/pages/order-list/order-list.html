@@ -1,0 +1,55 @@
+<app-pull-to-refresh [busy]="paged.refreshing()" (refresh)="paged.reload()">
+  <div class="page">
+    <h1 class="t-title">Orders</h1>
+    <p class="muted">
+      @if (paged.loading()) {
+        Your orders and their status.
+      } @else {
+        {{ paged.total() }} {{ paged.total() === 1 ? 'order' : 'orders' }}
+      }
+    </p>
+
+    <a class="new press" routerLink="/orders/new">
+      <app-icon name="plus" [size]="20" /> New order
+    </a>
+
+    <app-list-state
+      [loading]="paged.loading()"
+      [error]="paged.loadError()"
+      [empty]="paged.items().length === 0"
+      (retry)="paged.reload()"
+    >
+      <ng-container ngProjectAs="[empty]">
+        <img src="img/empty-orders.svg" alt="" width="240" height="180" />
+        <p class="muted">No orders yet.</p>
+      </ng-container>
+      <ul class="list">
+        @for (order of paged.items(); track order.id; let i = $index) {
+          <li animate.enter="enter-up" [style.--i]="i">
+            <a class="card row press" appSpotlight [routerLink]="['/orders', order.id]">
+              <div class="main">
+                <strong>{{ order.createdAt | date: 'medium' }}</strong>
+                <span class="chip" [attr.data-status]="order.status">
+                  {{ statusLabel[order.status] }}
+                </span>
+              </div>
+              <span class="amount">{{ money(order.totalAmount) }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (paged.hasMore()) {
+        <button
+          class="more"
+          appButton
+          variant="ghost"
+          [loading]="paged.loadingMore()"
+          (click)="paged.more()"
+        >
+          Load more
+        </button>
+      }
+    </app-list-state>
+  </div>
+</app-pull-to-refresh>

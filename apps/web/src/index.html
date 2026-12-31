@@ -8,23 +8,24 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#f7f7f8" />
+    <meta name="theme-color" content="#fbf8f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14110d" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="OrderFlow" />
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="logo.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <style>
       body {
         margin: 0;
-        background: #f6f6f8;
+        background: #fbf8f3;
       }
       @media (prefers-color-scheme: dark) {
         body {
-          background: #09090b;
+          background: #14110d;
         }
       }
       .splash {
@@ -45,7 +46,7 @@
         width: 9px;
         height: 9px;
         border-radius: 50%;
-        background: #818cf8;
+        background: #d9480f;
         animation: splash-bounce 0.9s ease-in-out infinite;
       }
       .dots i:nth-child(2) {
@@ -71,7 +72,7 @@
   <body>
     <app-root>
       <div class="splash" role="status" aria-label="Loading OrderFlow">
-        <img src="favicon.svg" alt="" width="72" height="72" />
+        <img src="logo.svg" alt="" width="72" height="72" />
         <span class="dots"><i></i><i></i><i></i></span>
       </div>
     </app-root>
