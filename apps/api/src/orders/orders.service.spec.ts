@@ -15,11 +15,14 @@ const REQUEST = {
 function setup() {
   const inventory = {
     getByIds: jest.fn().mockResolvedValue([
-      { id: 1, unitPrice: 500 },
-      { id: 2, unitPrice: 250 },
+      { id: 1, unitPrice: 500, available: 10, currencyId: 3 },
+      { id: 2, unitPrice: 250, available: 10, currencyId: 3 },
     ]),
   };
-  const currencies = { getByCode: jest.fn().mockResolvedValue({ id: 3, isSupported: 1 }) };
+  const currencies = {
+    getById: jest.fn().mockResolvedValue({ id: 3, code: 'INR', isSupported: 1 }),
+    getByIds: jest.fn().mockResolvedValue([{ id: 3, code: 'INR' }]),
+  };
   const orders = {
     add: jest.fn().mockResolvedValue({ id: 10 }),
     getById: jest.fn(),
@@ -48,9 +51,33 @@ async function storedHash(): Promise<string> {
 
 describe('OrdersService', () => {
   describe('add', () => {
+    it('refuses an order the available stock cannot cover, and saves nothing', async () => {
+      const { inventory, orders, service } = setup();
+      inventory.getByIds.mockResolvedValue([
+        { id: 1, unitPrice: 500, available: 1, currencyId: 3 },
+        { id: 2, unitPrice: 250, available: 10, currencyId: 3 },
+      ]);
+      await expect(service.add(ACTOR, KEY, REQUEST)).rejects.toMatchObject({
+        code: ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK,
+      });
+      expect(orders.add).not.toHaveBeenCalled();
+    });
+
+    it('refuses an order whose items are priced in different currencies', async () => {
+      const { inventory, orders, service } = setup();
+      inventory.getByIds.mockResolvedValue([
+        { id: 1, unitPrice: 500, available: 10, currencyId: 3 },
+        { id: 2, unitPrice: 250, available: 10, currencyId: 4 },
+      ]);
+      await expect(service.add(ACTOR, KEY, REQUEST)).rejects.toMatchObject({
+        code: ERROR_CODE.ORDER_MIXED_CURRENCIES,
+      });
+      expect(orders.add).not.toHaveBeenCalled();
+    });
+
     it('refuses to place an order when the currency is not supported', async () => {
       const { currencies, orders, service } = setup();
-      currencies.getByCode.mockResolvedValue({ id: 3, isSupported: 0 });
+      currencies.getById.mockResolvedValue({ id: 3, code: 'INR', isSupported: 0 });
       await expect(service.add(ACTOR, KEY, REQUEST)).rejects.toMatchObject({
         code: ERROR_CODE.ORDER_CURRENCY_NOT_SUPPORTED,
       });
@@ -136,12 +163,16 @@ describe('OrdersService', () => {
   describe('list', () => {
     it('returns a page of the signed-in user orders', async () => {
       const { orders, service } = setup();
-      orders.getByUser.mockResolvedValue([{ id: 11 }, { id: 10 }]);
+      orders.getByUser.mockResolvedValue([
+        { id: 11, currencyId: 3 },
+        { id: 10, currencyId: 3 },
+      ]);
       orders.countByUser.mockResolvedValue(3);
       const page = await service.list(ACTOR, 2, 0);
       expect(orders.getByUser).toHaveBeenCalledWith(ACTOR, 2, 0);
       expect(orders.countByUser).toHaveBeenCalledWith(ACTOR);
       expect(page.items.map((order) => order.id)).toEqual([11, 10]);
+      expect(page.items.map((order) => order.currency)).toEqual(['INR', 'INR']);
       expect(page).toMatchObject({ total: 3, limit: 2, offset: 0 });
     });
   });
@@ -152,6 +183,7 @@ describe('OrdersService', () => {
       userIdentityId: ACTOR,
       status: ORDER_STATUS.PENDING,
       totalAmount: 1000,
+      currencyId: 3,
       createdAt: new Date('2026-12-29T10:00:00Z'),
     };
 
@@ -163,6 +195,7 @@ describe('OrdersService', () => {
         id: 10,
         status: ORDER_STATUS.PENDING,
         totalAmount: 1000,
+        currency: 'INR',
         items: [{ productId: 1, quantity: 2, unitPrice: 500 }],
       });
     });

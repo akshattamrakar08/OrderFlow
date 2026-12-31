@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { CURRENCY_CODE } from '../../enums/database.enum';
 import type { CurrenciesDao } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
@@ -23,6 +23,16 @@ export class CurrenciesDrizzleDao extends BaseDao implements CurrenciesDao {
     return this.run('getById', { id }, transaction, () =>
       this.getLive(eq(currencies.id, id), transaction),
     );
+  }
+
+  getByIds(ids: number[], transaction?: Transaction): Promise<CurrencyRow[]> {
+    return this.run('getByIds', { ids }, transaction, async () => {
+      if (ids.length === 0) return [];
+      return this.executor(transaction)
+        .select()
+        .from(currencies)
+        .where(and(inArray(currencies.id, ids), isNull(currencies.deletedAt)));
+    });
   }
 
   private async getLive(

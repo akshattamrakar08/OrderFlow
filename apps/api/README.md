@@ -84,7 +84,7 @@ Any signed-in user can place an order and read their own.
 | `GET /orders`     | Your orders, newest first (`limit`, `offset`).                                                             |
 | `GET /orders/:id` | The order, its items and status. Another user's order is a 404.                                            |
 
-`POST /orders` takes `{ "items": [{ "productId": "30000000000000", "quantity": 2 }] }` and needs an `Idempotency-Key` header. Repeating a key with the same items returns the first order; with different items it is a 409 (`6002`). Prices come from the inventory item (`unitPrice`, minor currency units); an item without one is a 409 (`7006`). Stock is not checked here: the inventory worker (not built yet) reserves it.
+`POST /orders` takes `{ "items": [{ "productId": "30000000000000", "quantity": 2 }] }` and needs an `Idempotency-Key` header. Repeating a key with the same items returns the first order; with different items it is a 409 (`6002`). Prices come from the inventory item (`unitPrice`, minor currency units); an item without one is a 409 (`7006`). The available stock is checked, and an order it cannot cover is a 409 (`7001`), but nothing is reserved: units are held when payment starts. All items in an order must be in the same currency (`6004` otherwise). Inventory items, orders and payments each point to a row of the `currencies` table (`currency_id`); responses show its ISO `currency` code, and amounts are in its minor unit. The client never sends a currency: the server uses INR, the one supported currency.
 
 ## A friendly HTTPS address: `https://orderflow`
 

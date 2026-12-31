@@ -6,7 +6,8 @@ CREATE TABLE inventory (
   sku         VARCHAR(64)  NOT NULL COMMENT 'stock keeping unit, unique among live items',
   name        VARCHAR(200) NOT NULL,
   description VARCHAR(1000) NULL,
-  unit_price  BIGINT UNSIGNED NULL COMMENT 'minor currency units; NULL means the item cannot be ordered yet',
+  unit_price  BIGINT UNSIGNED NULL COMMENT 'in the minor unit of the currency; NULL means the item cannot be ordered yet',
+  currency_id BIGINT UNSIGNED NOT NULL COMMENT 'the currency unit_price is in',
   quantity    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'units on hand: available plus reserved',
   available   INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'units that can still be sold',
   reserved    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'units held for orders in progress',
@@ -22,6 +23,7 @@ CREATE TABLE inventory (
   UNIQUE KEY uq_inventory_sku (sku, is_live),
   CONSTRAINT chk_inventory_quantity CHECK (quantity = available + reserved),
   CONSTRAINT chk_inventory_deleted CHECK ((deleted_at IS NULL) = (deleted_by IS NULL)),
+  CONSTRAINT fk_inventory_currency_id FOREIGN KEY (currency_id) REFERENCES currencies (id),
   CONSTRAINT fk_inventory_created_by FOREIGN KEY (created_by) REFERENCES user_identities (id),
   CONSTRAINT fk_inventory_updated_by FOREIGN KEY (updated_by) REFERENCES user_identities (id),
   CONSTRAINT fk_inventory_deleted_by FOREIGN KEY (deleted_by) REFERENCES user_identities (id)
