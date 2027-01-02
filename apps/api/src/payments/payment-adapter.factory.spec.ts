@@ -4,7 +4,7 @@ import { ENV_VAR } from '../common/enums/runtime.enum';
 import { StripePaymentAdapter } from './adapters/stripe.payment-adapter';
 import { createPaymentAdapter } from './payment-adapter.factory';
 
-const base = { reservationTtlSeconds: 300, sweepIntervalSeconds: 0 };
+const base = {};
 
 describe('createPaymentAdapter', () => {
   it('builds the Stripe adapter for STRIPE', () => {

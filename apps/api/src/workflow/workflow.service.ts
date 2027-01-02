@@ -68,6 +68,7 @@ export class WorkflowService {
           to: ORDER_PAYMENT_STATE.RESERVED,
           context: {
             [WORKFLOW_CONTEXT.STOCK_STATUS]: STOCK_STATUS.RESERVED,
+            [WORKFLOW_CONTEXT.RESERVED_AT]: new Date().toISOString(),
             [WORKFLOW_CONTEXT.HOLD_EXPIRES_AT]: holdEnds.toISOString(),
           },
         },
@@ -80,6 +81,16 @@ export class WorkflowService {
       await addOrderEvent(
         this.database.dao,
         { type: OUTBOX_EVENT_TYPE.INVENTORY_RESERVED, orderId: workflow.resourceId, actorId },
+        transaction,
+      );
+      await addOrderEvent(
+        this.database.dao,
+        {
+          type: OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK,
+          orderId: workflow.resourceId,
+          actorId,
+          extra: { dueAt: holdEnds.toISOString() },
+        },
         transaction,
       );
     });
@@ -116,6 +127,11 @@ export class WorkflowService {
       await addOrderEvent(
         dao,
         { type: OUTBOX_EVENT_TYPE.INVENTORY_RESERVATION_FAILED, orderId, actorId },
+        transaction,
+      );
+      await addOrderEvent(
+        dao,
+        { type: OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED, orderId, actorId },
         transaction,
       );
       await addOrderEvent(

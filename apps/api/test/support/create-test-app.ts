@@ -65,8 +65,6 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     workflow: { stockHoldSeconds: 60, stockHoldMaxSeconds: 180 },
     notifications: { webBaseUrl: 'http://localhost:4200' },
     payments: {
-      reservationTtlSeconds: 300,
-      sweepIntervalSeconds: 0,
       provider: INTEGRATION_PROVIDER.STRIPE,
       secrets: {
         [ENV_VAR.STRIPE_SECRET_KEY]: 'sk_test_x',

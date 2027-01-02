@@ -1,5 +1,5 @@
 import { Controller, Param, Post } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UpdateResponseDto, updated } from '@utility/response';
 import { OrderPaymentParamDto } from '../payments/dto/payment.dto';
 import { CurrentUser } from '../users/decorators/current-user.decorator';
@@ -19,10 +19,10 @@ export class WorkflowController {
     summary: 'Hold the stock before paying',
     description:
       'Call it when the customer presses the final Pay button, before the payment provider. ' +
-      '200 means the stock is held and payment may go on. 409 means the stock is gone: the order ' +
+      'Success means the stock is held and payment may go on. 409 means the stock is gone: the order ' +
       'is cancelled and nothing must be charged. Repeating it while the hold stands is safe.',
   })
-  @ApiOkResponse({ type: UpdateResponseDto })
+  @ApiCreatedResponse({ type: UpdateResponseDto })
   async attempt(
     @CurrentUser() user: SessionUser,
     @Param() { orderId }: OrderPaymentParamDto,

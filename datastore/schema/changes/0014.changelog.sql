@@ -22,7 +22,11 @@ CREATE TABLE outbox_events (
                   'INVENTORY_COMMIT_REQUESTED',
                   'INVENTORY_RELEASE_REQUESTED',
                   'INVENTORY_COMMITTED',
-                  'INVENTORY_RELEASED'
+                  'INVENTORY_RELEASED',
+                  'PAYMENT_ACTION_REQUIRED',
+                  'PAYMENT_CANCEL_REQUESTED',
+                  'PAYMENT_REFUND_REQUESTED',
+                  'STOCK_HOLD_CHECK'
                 ) NOT NULL,
   payload       JSON NOT NULL,
   trace_context VARCHAR(255) NULL COMMENT 'W3C traceparent, so the publisher continues the trace',

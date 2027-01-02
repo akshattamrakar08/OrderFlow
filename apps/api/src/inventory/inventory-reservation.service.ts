@@ -26,6 +26,27 @@ export class InventoryReservationService {
     }
   }
 
+  /**
+   * Holds every item if it can and says whether it did. Unlike `reserve` it leaves the caller's
+   * transaction usable: on a shortage the items already held are given back first.
+   */
+  async tryReserve(orderId: number, actorId: number, transaction: Transaction): Promise<boolean> {
+    const { inventory } = this.database.dao;
+    const held: { productId: number; quantity: number }[] = [];
+    for (const item of await this.items(orderId, transaction)) {
+      if (
+        !(await inventory.reserveAvailable(item.productId, item.quantity, actorId, transaction))
+      ) {
+        for (const { productId, quantity } of held) {
+          await inventory.release(productId, quantity, actorId, transaction);
+        }
+        return false;
+      }
+      held.push(item);
+    }
+    return true;
+  }
+
   /** Turns the held units into sold ones; throws `INVENTORY_NOT_RESERVED` if they are not held. */
   async commit(orderId: number, actorId: number, transaction: Transaction): Promise<void> {
     const { inventory } = this.database.dao;
