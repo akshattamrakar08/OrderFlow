@@ -18,4 +18,4 @@ export * from './system-users.schema';
 export * from './user-identities.schema';
 export * from './user-identity-associations.schema';
 export * from './verification-challenges.schema';
-export * from './verification-challenges.schema';
+export * from './workflows.schema';

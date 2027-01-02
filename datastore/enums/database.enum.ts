@@ -29,6 +29,10 @@ export enum OUTBOX_EVENT_TYPE {
   USER_REGISTERED = 'USER_REGISTERED',
   USER_VERIFICATION_REQUESTED = 'USER_VERIFICATION_REQUESTED',
   USER_CONFIRMED = 'USER_CONFIRMED',
+  INVENTORY_COMMIT_REQUESTED = 'INVENTORY_COMMIT_REQUESTED',
+  INVENTORY_RELEASE_REQUESTED = 'INVENTORY_RELEASE_REQUESTED',
+  INVENTORY_COMMITTED = 'INVENTORY_COMMITTED',
+  INVENTORY_RELEASED = 'INVENTORY_RELEASED',
 }
 
 /** What an outbox event or a verification is about: the kind of thing its `resource_id` points to. */
@@ -59,6 +63,8 @@ export enum VERIFICATION_STATUS {
 export enum ORDER_CANCEL_REASON {
   PAYMENT_FAILED = 'PAYMENT_FAILED',
   PAYMENT_EXPIRED = 'PAYMENT_EXPIRED',
+  OUT_OF_STOCK = 'OUT_OF_STOCK',
+  HOLD_EXPIRED = 'HOLD_EXPIRED',
 }
 
 /** The ways an event can reach a customer. Each is a channel adapter in the notifications module. */
@@ -132,4 +138,14 @@ export enum CUSTOMER_STATUS {
   ACTIVE = 'ACTIVE',
   SUSPENDED = 'SUSPENDED',
   DELETED = 'DELETED',
+}
+
+/** The kinds of workflow the `workflows` table can hold. A new kind is a new value here and in the column. */
+export enum WORKFLOW_TYPE {
+  ORDER_PAYMENT = 'ORDER_PAYMENT',
+}
+
+/** What a workflow is about; the kind of thing its `resource_id` points to. */
+export enum WORKFLOW_RESOURCE_TYPE {
+  ORDER = 'ORDER',
 }

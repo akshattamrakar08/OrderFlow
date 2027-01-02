@@ -59,6 +59,7 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
     'The items in one order must be priced in the same currency.',
 
   [ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK]: 'There is not enough stock for this item.',
+  [ERROR_CODE.INVENTORY_NOT_RESERVED]: 'The stock for this order is not being held.',
   [ERROR_CODE.INVENTORY_NOT_FOUND]: 'We could not find this item.',
   [ERROR_CODE.INVENTORY_SKU_TAKEN]: 'An item with this SKU already exists.',
   [ERROR_CODE.INVENTORY_QUANTITY_BELOW_RESERVED]:
