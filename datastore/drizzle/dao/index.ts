@@ -13,6 +13,7 @@ import { OrdersDrizzleDao } from './orders.dao';
 import { NotificationTemplatesDrizzleDao } from './notification-templates.dao';
 import { OutboxEventLogsDrizzleDao } from './outbox-event-logs.dao';
 import { OutboxEventsDrizzleDao } from './outbox-events.dao';
+import { ProcessedMessagesDrizzleDao } from './processed-messages.dao';
 import { VerificationChallengesDrizzleDao } from './verification-challenges.dao';
 import { IntegrationUserMappingsDrizzleDao } from './integration-user-mappings.dao';
 import { PaymentsDrizzleDao } from './payments.dao';
@@ -36,6 +37,7 @@ export function createDataAccess(db: DrizzleDatabase, logger: DatabaseLogger): D
     notificationTemplates: new NotificationTemplatesDrizzleDao(db, logger),
     outboxEventLogs: new OutboxEventLogsDrizzleDao(db, logger),
     outboxEvents: new OutboxEventsDrizzleDao(db, logger),
+    processedMessages: new ProcessedMessagesDrizzleDao(db, logger),
     verificationChallenges: new VerificationChallengesDrizzleDao(db, logger),
     integrations: new IntegrationsDrizzleDao(db, logger),
     currencies: new CurrenciesDrizzleDao(db, logger),

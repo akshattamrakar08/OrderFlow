@@ -4,6 +4,7 @@ import { CONFIG_TOKEN } from '../config/enums/config.enum';
 import type { AppConfig } from '../config/interfaces/app-config.interface';
 import { DatastoreModule } from '../datastore/datastore.module';
 import { SystemActorService } from '../users/system-actor.service';
+import { MessagingModule } from '../messaging/messaging.module';
 import { EmailChannel } from './channels/email/email.channel';
 import { EMAIL_TRANSPORT } from './channels/email/email.enum';
 import type { EmailTransport } from './channels/email/email.interface';
@@ -17,10 +18,10 @@ import type {
   NotificationHandler,
 } from './interfaces/notifications.interface';
 import { NotificationHandlerFactory } from './notification-handler.factory';
+import { NotificationMessageHandler } from './notification-message.handler';
 import { NotificationsService } from './notifications.service';
-import { OutboxPublisher } from './outbox-publisher.service';
 
-/** Without an account the transport refuses to send, and the publisher never runs. */
+/** Without an account the transport refuses to send, and the notification handler is not registered. */
 const NO_ACCOUNT: EmailTransport = {
   send: () => Promise.reject(new Error('No email account is set')),
 };
@@ -35,7 +36,7 @@ const NO_ACCOUNT: EmailTransport = {
  * and add it to the `NOTIFICATION_HANDLERS` list. The factory finds it by event type.
  */
 @Module({
-  imports: [ConfigModule, DatastoreModule],
+  imports: [ConfigModule, DatastoreModule, MessagingModule],
   providers: [
     {
       provide: EMAIL_TRANSPORT,
@@ -71,7 +72,7 @@ const NO_ACCOUNT: EmailTransport = {
     NotificationHandlerFactory,
     SystemActorService,
     NotificationsService,
-    OutboxPublisher,
+    NotificationMessageHandler,
   ],
 })
 export class NotificationsModule {}

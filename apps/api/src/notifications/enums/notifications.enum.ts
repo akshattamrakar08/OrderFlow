@@ -10,12 +10,6 @@ export enum SKIP_REASON {
   ALREADY_SENT = 'ALREADY_SENT',
 }
 
-export enum OUTBOX_POLL {
-  BATCH_SIZE = 20,
-  MAX_ATTEMPTS = 5,
-  MILLIS_PER_SECOND = 1_000,
-}
-
 /** Where the links in a notification lead, on the web app. */
 export enum WEB_PATH {
   ORDERS = '/orders',

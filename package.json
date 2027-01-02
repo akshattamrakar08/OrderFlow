@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1197.0",
+    "@aws-sdk/client-sqs": "^3.1200.0",
     "@nestjs/common": "^12",
     "@nestjs/core": "^12",
     "@nestjs/platform-express": "^12",

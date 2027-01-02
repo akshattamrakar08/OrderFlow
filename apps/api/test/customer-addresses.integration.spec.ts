@@ -1,5 +1,6 @@
 // Runs the address service against the real local MySQL. Run with `yarn test:integration`.
 process.env.LOG_LEVEL = 'silent';
+process.env.OUTBOX_POLL_INTERVAL_SECONDS = '0';
 
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
