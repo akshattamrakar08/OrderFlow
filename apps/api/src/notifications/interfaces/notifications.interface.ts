@@ -39,7 +39,6 @@ export interface OrderNotification extends NotificationBase {
     total: number;
     items: NotificationLine[];
     /** When the held items go back on sale; only for an order being paid. */
-    payBy?: Date;
   };
   links: { pay: string; order: string; newOrder: string };
 }

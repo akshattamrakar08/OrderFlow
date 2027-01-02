@@ -37,16 +37,4 @@ export interface PaymentsDao {
     actorId: number,
     transaction?: Transaction,
   ): Promise<boolean>;
-  /** Payments in this state whose hold ended by `before`, oldest first. */
-  getExpired(
-    status: PAYMENT_STATUS,
-    before: Date,
-    limit: number,
-    transaction?: Transaction,
-  ): Promise<PaymentRow[]>;
-  getByStatus(
-    status: PAYMENT_STATUS,
-    limit: number,
-    transaction?: Transaction,
-  ): Promise<PaymentRow[]>;
 }

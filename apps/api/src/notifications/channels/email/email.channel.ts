@@ -6,7 +6,7 @@ import type {
   Notification,
   NotificationChannel,
 } from '../../interfaces/notifications.interface';
-import { formatAmount, formatDate, formatTime } from './email-format.util';
+import { formatAmount, formatDate } from './email-format.util';
 import { EmailRenderer } from './email-renderer.service';
 import type { EmailContext, EmailTransport } from './email.interface';
 
@@ -58,7 +58,6 @@ export class EmailChannel implements NotificationChannel {
         total: formatAmount(item.total, order.currency),
       })),
       total: formatAmount(order.total, order.currency),
-      expiresAt: order.payBy ? formatTime(order.payBy) : '',
       payUrl: links.pay,
       orderUrl: links.order,
       newOrderUrl: links.newOrder,

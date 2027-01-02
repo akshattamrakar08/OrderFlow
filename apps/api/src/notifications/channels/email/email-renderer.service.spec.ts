@@ -9,7 +9,6 @@ const CONTEXT: EmailContext = {
   placedOn: '1 Jan 2027',
   items: [{ name: 'Ceramic mug', quantity: 2, total: '₹900.00' }],
   total: '₹900.00',
-  expiresAt: '1 Jan 2027, 10:05 am',
   payUrl: 'http://localhost:4200/orders/10/pay',
   orderUrl: 'http://localhost:4200/orders/10',
   newOrderUrl: 'http://localhost:4200/orders/new',

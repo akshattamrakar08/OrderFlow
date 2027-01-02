@@ -26,17 +26,6 @@ export interface InventoryDao {
     transaction?: Transaction,
   ): Promise<boolean>;
   /**
-   * Moves units from available to reserved, only if the item still has the version the caller read
-   * and enough available units. False means someone else changed it first: read again and retry.
-   */
-  reserve(
-    id: number,
-    quantity: number,
-    expectedVersion: number,
-    actorId: number,
-    transaction?: Transaction,
-  ): Promise<boolean>;
-  /**
    * Moves units from available to reserved in one guarded statement, with no version to read
    * first, so many buyers of one item do not retry each other. False if fewer than `quantity`
    * are available.

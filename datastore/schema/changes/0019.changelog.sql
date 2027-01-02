@@ -105,12 +105,12 @@ INSERT INTO notification_templates (channel, event_type, cancel_reason, code, su
 <td style="padding:12px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:16px;color:#6b6258;">If the button does not work, open this link: <%= url %></td>
 </tr>', 80000000000000, 80000000000000);
 INSERT INTO notification_templates (channel, event_type, cancel_reason, code, subject, heading, preheader, body, created_by, updated_by) VALUES ('EMAIL', 'ORDER_CREATED', NULL, 'order-placed', 'We received your order <%- orderId %>', 'We received your order', 'Pay now to keep your items.', '<%- include(''_header'') %>
-<%- include(''_paragraph'', { text: ''Thank you. We have your order and it is waiting for payment. Your items are held for you once you start paying.'' }) %>
+<%- include(''_paragraph'', { text: ''Thank you. We have your order and it is waiting for payment. Your items are held for a short time once you press Pay.'' }) %>
 <%- include(''_order'') %>
 <%- include(''_button'', { url: payUrl, label: ''Pay now'' }) %>
 <%- include(''_footer'') %>', 80000000000000, 80000000000000);
-INSERT INTO notification_templates (channel, event_type, cancel_reason, code, subject, heading, preheader, body, created_by, updated_by) VALUES ('EMAIL', 'PAYMENT_INITIATED', NULL, 'payment-started', 'Complete your payment for order <%- orderId %>', 'Your items are on hold', 'Finish paying before the time runs out.', '<%- include(''_header'') %>
-<%- include(''_paragraph'', { text: ''Your items are held for you until '' + expiresAt + ''. Complete the payment before then, or they go back on sale.'' }) %>
+INSERT INTO notification_templates (channel, event_type, cancel_reason, code, subject, heading, preheader, body, created_by, updated_by) VALUES ('EMAIL', 'PAYMENT_INITIATED', NULL, 'payment-started', 'Complete your payment for order <%- orderId %>', 'Finish your payment', 'Your order is waiting for payment.', '<%- include(''_header'') %>
+<%- include(''_paragraph'', { text: ''Your order is waiting for payment. Your items are held for a short time once you press Pay, so finish the payment in one go.'' }) %>
 <%- include(''_order'') %>
 <%- include(''_button'', { url: payUrl, label: ''Complete payment'' }) %>
 <%- include(''_footer'') %>', 80000000000000, 80000000000000);
@@ -126,6 +126,16 @@ INSERT INTO notification_templates (channel, event_type, cancel_reason, code, su
 <%- include(''_footer'') %>', 80000000000000, 80000000000000);
 INSERT INTO notification_templates (channel, event_type, cancel_reason, code, subject, heading, preheader, body, created_by, updated_by) VALUES ('EMAIL', 'ORDER_CANCELLED', 'PAYMENT_EXPIRED', 'payment-expired', 'Order <%- orderId %> was cancelled: the time to pay ran out', 'Your order was cancelled', 'The time to pay ran out. Nothing was charged.', '<%- include(''_header'') %>
 <%- include(''_paragraph'', { text: ''The time to pay for this order ran out, so it was cancelled and the items were let go. Nothing was charged.'' }) %>
+<%- include(''_order'') %>
+<%- include(''_button'', { url: newOrderUrl, label: ''Place a new order'' }) %>
+<%- include(''_footer'') %>', 80000000000000, 80000000000000);
+INSERT INTO notification_templates (channel, event_type, cancel_reason, code, subject, heading, preheader, body, created_by, updated_by) VALUES ('EMAIL', 'ORDER_CANCELLED', 'OUT_OF_STOCK', 'out-of-stock', 'Order <%- orderId %> was cancelled: an item sold out', 'Your order was cancelled', 'An item sold out. Nothing was charged.', '<%- include(''_header'') %>
+<%- include(''_paragraph'', { text: ''An item in this order sold out before your payment started, so the order was cancelled. Nothing was charged.'' }) %>
+<%- include(''_order'') %>
+<%- include(''_button'', { url: newOrderUrl, label: ''Place a new order'' }) %>
+<%- include(''_footer'') %>', 80000000000000, 80000000000000);
+INSERT INTO notification_templates (channel, event_type, cancel_reason, code, subject, heading, preheader, body, created_by, updated_by) VALUES ('EMAIL', 'ORDER_CANCELLED', 'HOLD_EXPIRED', 'hold-expired', 'Order <%- orderId %> was cancelled: the hold on your items ran out', 'Your order was cancelled', 'The payment took too long. Nothing was charged.', '<%- include(''_header'') %>
+<%- include(''_paragraph'', { text: ''The payment took too long to finish, so your items were let go and the order was cancelled. If any money was taken from you, it will be returned.'' }) %>
 <%- include(''_order'') %>
 <%- include(''_button'', { url: newOrderUrl, label: ''Place a new order'' }) %>
 <%- include(''_footer'') %>', 80000000000000, 80000000000000);

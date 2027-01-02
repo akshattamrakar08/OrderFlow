@@ -30,7 +30,6 @@ const CONTEXT: OrderEmailContext = {
     { name: 'Canvas tote', quantity: 1, total: '₹899.00' },
   ],
   total: '₹1,799.00',
-  expiresAt: '1 Jan 2027, 10:05 am',
   payUrl: 'http://localhost:4200/orders/10/pay',
   orderUrl: 'http://localhost:4200/orders/10',
   newOrderUrl: 'http://localhost:4200/orders/new',
@@ -49,6 +48,16 @@ const NOTIFYING: Array<[OUTBOX_EVENT_TYPE, ORDER_CANCEL_REASON | undefined, stri
     OUTBOX_EVENT_TYPE.ORDER_CANCELLED,
     ORDER_CANCEL_REASON.PAYMENT_EXPIRED,
     'Order 10 was cancelled: the time to pay ran out',
+  ],
+  [
+    OUTBOX_EVENT_TYPE.ORDER_CANCELLED,
+    ORDER_CANCEL_REASON.OUT_OF_STOCK,
+    'Order 10 was cancelled: an item sold out',
+  ],
+  [
+    OUTBOX_EVENT_TYPE.ORDER_CANCELLED,
+    ORDER_CANCEL_REASON.HOLD_EXPIRED,
+    'Order 10 was cancelled: the hold on your items ran out',
   ],
   [OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED, undefined, 'Your refund for order 10'],
 ];
@@ -137,14 +146,6 @@ describe('notification templates (integration: real MySQL)', () => {
     expect(pay.html).toContain('href="http://localhost:4200/orders/10/pay"');
     expect(confirmed.html).toContain('href="http://localhost:4200/orders/10"');
     expect(again.html).toContain('href="http://localhost:4200/orders/new"');
-  });
-
-  it('tells the customer until when the held items stay theirs', async () => {
-    const { text } = await renderer.render(
-      await templateFor(OUTBOX_EVENT_TYPE.PAYMENT_INITIATED),
-      CONTEXT,
-    );
-    expect(text).toContain('1 Jan 2027, 10:05 am');
   });
 
   it('escapes anything a customer typed, so it cannot inject markup', async () => {

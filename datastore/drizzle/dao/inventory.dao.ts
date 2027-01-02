@@ -112,39 +112,6 @@ export class InventoryDrizzleDao extends BaseDao implements InventoryDao {
     });
   }
 
-  reserve(
-    id: number,
-    quantity: number,
-    expectedVersion: number,
-    actorId: number,
-    transaction?: Transaction,
-  ): Promise<boolean> {
-    return this.run(
-      'reserve',
-      { id, quantity, expectedVersion, actorId },
-      transaction,
-      async () => {
-        const [result] = await this.executor(transaction)
-          .update(inventory)
-          .set({
-            available: sql`${inventory.available} - ${quantity}`,
-            reserved: sql`${inventory.reserved} + ${quantity}`,
-            version: bumpVersion,
-            updatedBy: actorId,
-          })
-          .where(
-            and(
-              eq(inventory.id, id),
-              eq(inventory.version, expectedVersion),
-              gte(inventory.available, quantity),
-              isNull(inventory.deletedAt),
-            ),
-          );
-        return affectedRows(result) > 0;
-      },
-    );
-  }
-
   reserveAvailable(
     id: number,
     quantity: number,

@@ -10,7 +10,3 @@ export function formatAmount(minor: number, currency: string): string {
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }).format(date);
 }
-
-export function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-}

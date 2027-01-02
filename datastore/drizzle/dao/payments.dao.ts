@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { PAYMENT_STATUS } from '../../enums/database.enum';
 import type { PaymentsDao } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
@@ -123,43 +123,6 @@ export class PaymentsDrizzleDao extends BaseDao implements PaymentsDao {
         );
       return affectedRows(result) > 0;
     });
-  }
-
-  getExpired(
-    status: PAYMENT_STATUS,
-    before: Date,
-    limit: number,
-    transaction?: Transaction,
-  ): Promise<PaymentRow[]> {
-    return this.run('getExpired', { status, limit }, transaction, () =>
-      this.executor(transaction)
-        .select()
-        .from(payments)
-        .where(
-          and(
-            eq(payments.status, status),
-            lte(payments.expiresAt, before),
-            isNull(payments.deletedAt),
-          ),
-        )
-        .orderBy(asc(payments.expiresAt))
-        .limit(limit),
-    );
-  }
-
-  getByStatus(
-    status: PAYMENT_STATUS,
-    limit: number,
-    transaction?: Transaction,
-  ): Promise<PaymentRow[]> {
-    return this.run('getByStatus', { status, limit }, transaction, () =>
-      this.executor(transaction)
-        .select()
-        .from(payments)
-        .where(and(eq(payments.status, status), isNull(payments.deletedAt)))
-        .orderBy(asc(payments.updatedAt))
-        .limit(limit),
-    );
   }
 
   private one(
