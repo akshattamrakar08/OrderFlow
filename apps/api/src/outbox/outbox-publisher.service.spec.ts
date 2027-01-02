@@ -68,6 +68,26 @@ describe('OutboxPublisher', () => {
     expect(outboxEvents.getPending).toHaveBeenCalledTimes(1);
   });
 
+  it('holds a hold check back until it is due', async () => {
+    const { broker, outboxEvents, publisher } = setup();
+    outboxEvents.getPending.mockResolvedValue([
+      {
+        ...EVENT,
+        type: OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK,
+        resourceType: RESOURCE_TYPE.ORDER,
+        payload: { dueAt: new Date(Date.now() + 30_000).toISOString() },
+      },
+    ]);
+    const send = jest.spyOn(broker, 'send');
+    await publisher.publish();
+    expect(send).toHaveBeenCalledWith(QUEUE.WORKFLOW, expect.any(String), {
+      delaySeconds: expect.any(Number),
+    });
+    const delay = (send.mock.calls[0][2] as { delaySeconds: number }).delaySeconds;
+    expect(delay).toBeGreaterThanOrEqual(29);
+    expect(delay).toBeLessThanOrEqual(30);
+  });
+
   it('knows a route for every event type', () => {
     expect(Object.keys(EVENT_ROUTES).sort()).toEqual(Object.values(OUTBOX_EVENT_TYPE).sort());
   });

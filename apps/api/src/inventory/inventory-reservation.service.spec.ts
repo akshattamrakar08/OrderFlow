@@ -37,6 +37,20 @@ describe('InventoryReservationService', () => {
     });
   });
 
+  it('tryReserve holds everything and says so', async () => {
+    const { inventory, service } = setup();
+    expect(await service.tryReserve(5, 77, TX)).toBe(true);
+    expect(inventory.reserveAvailable).toHaveBeenCalledTimes(2);
+    expect(inventory.release).not.toHaveBeenCalled();
+  });
+
+  it('tryReserve gives back what it took when a later item is short, and does not throw', async () => {
+    const { inventory, service } = setup();
+    inventory.reserveAvailable.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await service.tryReserve(5, 77, TX)).toBe(false);
+    expect(inventory.release.mock.calls).toEqual([[3, 2, 77, TX]]);
+  });
+
   it('sells and releases the held units', async () => {
     const { inventory, service } = setup();
     await service.commit(5, 77, TX);

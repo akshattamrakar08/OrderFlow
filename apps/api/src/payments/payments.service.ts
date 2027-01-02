@@ -4,7 +4,6 @@ import type { DatabaseConnection, PaymentRow, Transaction } from '@datastore';
 import {
   DatabaseError,
   INTEGRATION_TYPE,
-  ORDER_CANCEL_REASON,
   ORDER_STATUS,
   OUTBOX_EVENT_TYPE,
   RESOURCE_TYPE,
@@ -27,16 +26,15 @@ import {
 } from './dto/payment.dto';
 import {
   PAYMENT_ADAPTER,
-  PAYMENT_EVENT,
   PAYMENT_KEY_PREFIX,
   PAYMENT_LIST_LIMIT,
-  PAYMENT_SWEEP,
+  PAYMENT_OUTCOMES,
+  PAYMENT_WINDOW,
+  type PaymentOutcome,
 } from './enums/payments.enum';
 import type { PaymentAdapter } from './interfaces/payment-adapter.interface';
 import { PaymentStatusFeed } from './payment-status-feed.service';
 
-/** Reading the stock row and reserving it can lose a race; this many tries before giving up. */
-const RESERVE_ATTEMPTS = 3;
 const PAYMENT_DESCRIPTION_PREFIX = 'OrderFlow order ';
 
 @Injectable()
@@ -52,9 +50,10 @@ export class PaymentsService {
   ) {}
 
   /**
-   * Starts paying for an order: holds its stock for the time limit under the inventory version
-   * lock, records the payment and asks the provider for something the browser can pay. Calling it
-   * again for the same order returns the same payment, while its time has not run out.
+   * Starts paying for an order: records the payment and asks the provider for something the
+   * browser can pay. It holds no stock: that happens when the customer presses the final Pay
+   * button (`WorkflowService.attemptPayment`). Calling it again for the same order returns the
+   * same payment while it can still be paid.
    */
   async start(actorId: number, orderId: number): Promise<StartPaymentResponseDto> {
     const order = await this.ownedOrder(actorId, orderId);
@@ -84,7 +83,7 @@ export class PaymentsService {
 
     let payment: PaymentRow;
     try {
-      payment = await this.holdStockAndRecord(actorId, order.id, {
+      payment = await this.record(actorId, order.id, {
         idempotencyKey: `${PAYMENT_KEY_PREFIX.PAYMENT}${order.id}-${order.createdAt.getTime()}`,
         amount: order.totalAmount,
         currencyId: order.currencyId,
@@ -146,7 +145,11 @@ export class PaymentsService {
     return { items, total, limit, offset };
   }
 
-  /** The provider's notification: verified, then applied once however often it is repeated. */
+  /**
+   * The provider's notification: verified, then recorded once however often it is repeated. It
+   * only changes the payment and writes an outbox event; what the result means for the order and
+   * its stock is decided by the workflow.
+   */
   async handleWebhook(rawBody: Buffer, signature: string): Promise<void> {
     const event = this.adapter.parseEvent(rawBody, signature);
     if (!event) {
@@ -162,18 +165,7 @@ export class PaymentsService {
       return;
     }
     const actorId = await this.actors.getActorId(SYSTEM_COMPONENT.PAYMENT_WORKER);
-    switch (event.type) {
-      case PAYMENT_EVENT.SUCCEEDED:
-        await this.paid(payment, actorId);
-        break;
-      case PAYMENT_EVENT.FAILED:
-      case PAYMENT_EVENT.CANCELED:
-        await this.giveUp(payment, PAYMENT_STATUS.FAILED, actorId);
-        break;
-      case PAYMENT_EVENT.REFUNDED:
-        await this.markRefunded(payment, actorId);
-        break;
-    }
+    await this.settle(payment, PAYMENT_OUTCOMES[event.type], actorId);
     await this.announce(payment.id);
   }
 
@@ -200,36 +192,73 @@ export class PaymentsService {
     }
   }
 
-  /** Lets go of stock whose time ran out and asks the provider to drop the unpaid payment. */
-  async expireDue(): Promise<number> {
-    const { payments } = this.database.dao;
-    const due = await payments.getExpired(
-      PAYMENT_STATUS.PENDING,
-      new Date(),
-      PAYMENT_SWEEP.BATCH_SIZE,
-    );
-    if (due.length === 0) {
-      return 0;
-    }
-    const actorId = await this.actors.getActorId(SYSTEM_COMPONENT.PAYMENT_WORKER);
-    for (const payment of due) {
-      await this.cancelAtProvider(payment);
-      await this.giveUp(payment, PAYMENT_STATUS.EXPIRED, actorId);
-      await this.announce(payment.id);
-    }
-    return due.length;
+  /** Moves the payment if it is in a state the outcome may follow, and writes the event in the same transaction. */
+  private async settle(
+    payment: PaymentRow,
+    outcome: PaymentOutcome,
+    actorId: number,
+  ): Promise<void> {
+    await this.database.runInTransaction(async (transaction) => {
+      const moved = outcome.to
+        ? await this.database.dao.payments.transition(
+            payment.id,
+            outcome.from,
+            outcome.to,
+            actorId,
+            transaction,
+          )
+        : true;
+      if (moved && outcome.event) {
+        await this.emit(outcome.event, payment, actorId, transaction);
+      }
+    });
   }
 
-  /** Tries again for refunds the provider did not take the first time. */
-  async retryRefunds(): Promise<number> {
-    const waiting = await this.database.dao.payments.getByStatus(
-      PAYMENT_STATUS.REFUND_PENDING,
-      PAYMENT_SWEEP.BATCH_SIZE,
+  private async record(
+    actorId: number,
+    orderId: number,
+    details: { idempotencyKey: string; amount: number; currencyId: number; integrationId: number },
+  ): Promise<PaymentRow> {
+    return this.database.runInTransaction(async (transaction) => {
+      const payment = await this.database.dao.payments.add(
+        {
+          orderId,
+          ...details,
+          expiresAt: new Date(
+            Date.now() + PAYMENT_WINDOW.VALID_HOURS * PAYMENT_WINDOW.MILLIS_PER_HOUR,
+          ),
+          createdBy: actorId,
+          updatedBy: actorId,
+        },
+        transaction,
+      );
+      await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_INITIATED, payment, actorId, transaction);
+      return payment;
+    });
+  }
+
+  private emit(
+    type: OUTBOX_EVENT_TYPE,
+    payment: PaymentRow,
+    actorId: number,
+    transaction: Transaction,
+  ): Promise<void> {
+    return this.database.dao.outboxEvents.add(
+      {
+        resourceType: RESOURCE_TYPE.ORDER,
+        resourceId: payment.orderId,
+        type,
+        payload: {
+          orderId: String(payment.orderId),
+          paymentId: String(payment.id),
+          amount: String(payment.amount),
+        },
+        traceContext: currentTraceparent(),
+        createdBy: actorId,
+        updatedBy: actorId,
+      },
+      transaction,
     );
-    for (const payment of waiting) {
-      await this.refund(payment);
-    }
-    return waiting.length;
   }
 
   private async announce(paymentId: number): Promise<void> {
@@ -299,13 +328,19 @@ export class PaymentsService {
     if (payment.expiresAt.getTime() <= Date.now()) {
       throw new DomainError(ERROR_CODE.PAYMENT_EXPIRED, 'Time to pay has run out');
     }
+    const order = await this.database.dao.orders.getById(payment.orderId);
+    if (order?.status !== ORDER_STATUS.PENDING) {
+      throw new DomainError(
+        ERROR_CODE.PAYMENT_ORDER_NOT_PAYABLE,
+        'Order is not waiting for payment',
+      );
+    }
     if (!payment.providerRef) {
-      const order = await this.database.dao.orders.getById(payment.orderId);
       const providerCurrency = await this.database.dao.integrationCurrencies.getByCurrency(
         payment.integrationId,
         payment.currencyId,
       );
-      if (!order || !providerCurrency) {
+      if (!providerCurrency) {
         throw new DomainError(ERROR_CODE.INTERNAL_ERROR, 'Payment lost its order or currency');
       }
       return this.openWithProvider(payment, providerCurrency.providerCode, order.userIdentityId);
@@ -314,80 +349,6 @@ export class PaymentsService {
       this.adapter.getClientSecret(payment.providerRef as string),
     );
     return this.present(payment, clientSecret, actorId);
-  }
-
-  /**
-   * One transaction: every item's stock is held with the version it was read at (a change in
-   * between makes the hold fail and the read repeat), and the payment row is written. Both happen
-   * or neither does.
-   */
-  private async holdStockAndRecord(
-    actorId: number,
-    orderId: number,
-    details: { idempotencyKey: string; amount: number; currencyId: number; integrationId: number },
-  ): Promise<PaymentRow> {
-    const { orderItems } = this.database.dao;
-    const items = await orderItems.getByOrderId(orderId);
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await this.database.runInTransaction(async (transaction) => {
-          await this.holdItems(items, actorId, transaction);
-          const payment = await this.database.dao.payments.add(
-            {
-              orderId,
-              ...details,
-              expiresAt: new Date(Date.now() + this.config.payments.reservationTtlSeconds * 1000),
-              createdBy: actorId,
-              updatedBy: actorId,
-            },
-            transaction,
-          );
-          await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_INITIATED, payment, actorId, transaction);
-          return payment;
-        });
-      } catch (error) {
-        const lostRace =
-          error instanceof DomainError && error.code === ERROR_CODE.PAYMENT_STOCK_CHANGED;
-        if (!lostRace || attempt >= RESERVE_ATTEMPTS) {
-          throw error;
-        }
-      }
-    }
-  }
-
-  private async holdItems(
-    items: { productId: number; quantity: number }[],
-    actorId: number,
-    transaction: Transaction,
-  ): Promise<void> {
-    const { inventory } = this.database.dao;
-    const rows = await inventory.getByIds(
-      items.map((item) => item.productId),
-      transaction,
-    );
-    const products = new Map(rows.map((row) => [row.id, row]));
-    for (const { productId, quantity } of items) {
-      const product = products.get(productId);
-      if (!product) {
-        throw new DomainError(ERROR_CODE.INVENTORY_NOT_FOUND, `Product ${productId} not found`);
-      }
-      if (product.available < quantity) {
-        throw new DomainError(
-          ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK,
-          `Product ${productId} has ${product.available} available, ${quantity} needed`,
-        );
-      }
-      const held = await inventory.reserve(
-        productId,
-        quantity,
-        product.version,
-        actorId,
-        transaction,
-      );
-      if (!held) {
-        throw new DomainError(ERROR_CODE.PAYMENT_STOCK_CHANGED, `Stock of ${productId} changed`);
-      }
-    }
   }
 
   /**
@@ -455,185 +416,5 @@ export class PaymentsService {
       currency: currency?.code ?? '',
       expiresAt: payment.expiresAt,
     });
-  }
-
-  /**
-   * The customer paid. If the payment is still waiting, the held stock is sold and the order is
-   * confirmed, in one transaction. If the hold was already let go (it expired, or failed first) the
-   * money has to go back, so the payment is marked for a refund and refunded.
-   */
-  private async paid(payment: PaymentRow, actorId: number): Promise<void> {
-    const { payments } = this.database.dao;
-    const confirmed = await this.confirm(payment, actorId);
-    if (confirmed) {
-      return;
-    }
-    const current = await payments.getById(payment.id);
-    if (current?.status === PAYMENT_STATUS.PENDING) {
-      // The sale could not be completed (stock gone): undo the hold and send the money back.
-      await this.giveUp(payment, PAYMENT_STATUS.REFUND_PENDING, actorId);
-      await this.refund({ ...payment, status: PAYMENT_STATUS.REFUND_PENDING });
-      return;
-    }
-    const lapsed = [PAYMENT_STATUS.EXPIRED, PAYMENT_STATUS.FAILED];
-    if (current && lapsed.includes(current.status)) {
-      await payments.transition(payment.id, lapsed, PAYMENT_STATUS.REFUND_PENDING, actorId);
-      await this.refund({ ...payment, status: PAYMENT_STATUS.REFUND_PENDING });
-    }
-    // Anything else is the same notification arriving again.
-  }
-
-  private async confirm(payment: PaymentRow, actorId: number): Promise<boolean> {
-    const { payments, orders, orderItems, inventory } = this.database.dao;
-    try {
-      return await this.database.runInTransaction(async (transaction) => {
-        const moved = await payments.transition(
-          payment.id,
-          [PAYMENT_STATUS.PENDING],
-          PAYMENT_STATUS.SUCCEEDED,
-          actorId,
-          transaction,
-        );
-        if (!moved) {
-          return false;
-        }
-        for (const { productId, quantity } of await orderItems.getByOrderId(
-          payment.orderId,
-          transaction,
-        )) {
-          if (!(await inventory.sell(productId, quantity, actorId, transaction))) {
-            throw new DomainError(
-              ERROR_CODE.PAYMENT_STOCK_CHANGED,
-              `Held stock of ${productId} is gone`,
-            );
-          }
-        }
-        await orders.transition(
-          payment.orderId,
-          [ORDER_STATUS.PENDING],
-          ORDER_STATUS.CONFIRMED,
-          actorId,
-          transaction,
-        );
-        await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED, payment, actorId, transaction);
-        await this.emit(OUTBOX_EVENT_TYPE.ORDER_CONFIRMED, payment, actorId, transaction);
-        return true;
-      });
-    } catch (error) {
-      if (error instanceof DomainError && error.code === ERROR_CODE.PAYMENT_STOCK_CHANGED) {
-        return false;
-      }
-      throw error;
-    }
-  }
-
-  /** The payment will not complete: end it in `to`, give the held stock back and cancel the order. */
-  private async giveUp(payment: PaymentRow, to: PAYMENT_STATUS, actorId: number): Promise<void> {
-    const { payments, orders, orderItems, inventory } = this.database.dao;
-    await this.database.runInTransaction(async (transaction) => {
-      const moved = await payments.transition(
-        payment.id,
-        [PAYMENT_STATUS.PENDING],
-        to,
-        actorId,
-        transaction,
-      );
-      if (!moved) {
-        return;
-      }
-      for (const { productId, quantity } of await orderItems.getByOrderId(
-        payment.orderId,
-        transaction,
-      )) {
-        await inventory.release(productId, quantity, actorId, transaction);
-      }
-      await orders.transition(
-        payment.orderId,
-        [ORDER_STATUS.PENDING],
-        ORDER_STATUS.CANCELLED,
-        actorId,
-        transaction,
-      );
-      const ending =
-        to === PAYMENT_STATUS.EXPIRED
-          ? OUTBOX_EVENT_TYPE.PAYMENT_EXPIRED
-          : OUTBOX_EVENT_TYPE.PAYMENT_FAILED;
-      await this.emit(ending, payment, actorId, transaction);
-      await this.emit(OUTBOX_EVENT_TYPE.ORDER_CANCELLED, payment, actorId, transaction, {
-        reason:
-          to === PAYMENT_STATUS.EXPIRED
-            ? ORDER_CANCEL_REASON.PAYMENT_EXPIRED
-            : ORDER_CANCEL_REASON.PAYMENT_FAILED,
-      });
-    });
-  }
-
-  private async refund(payment: PaymentRow): Promise<void> {
-    if (!payment.providerRef) {
-      return;
-    }
-    try {
-      await this.adapter.refund(payment.providerRef, `${PAYMENT_KEY_PREFIX.REFUND}${payment.id}`);
-    } catch (error) {
-      // It stays REFUND_PENDING and the job tries again.
-      this.logger.error(`Refund of payment ${payment.id} failed: ${(error as Error).message}`);
-      return;
-    }
-    const actorId = await this.actors.getActorId(SYSTEM_COMPONENT.PAYMENT_WORKER);
-    await this.markRefunded(payment, actorId);
-  }
-
-  /** The money is back with the customer: record it once, with the event that tells them. */
-  private async markRefunded(payment: PaymentRow, actorId: number): Promise<void> {
-    await this.database.runInTransaction(async (transaction) => {
-      const moved = await this.database.dao.payments.transition(
-        payment.id,
-        [PAYMENT_STATUS.REFUND_PENDING],
-        PAYMENT_STATUS.REFUNDED,
-        actorId,
-        transaction,
-      );
-      if (moved) {
-        await this.emit(OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED, payment, actorId, transaction);
-      }
-    });
-  }
-
-  private async cancelAtProvider(payment: PaymentRow): Promise<void> {
-    if (!payment.providerRef) {
-      return;
-    }
-    try {
-      await this.adapter.cancel(payment.providerRef);
-    } catch (error) {
-      // Perhaps it was just paid: the notification then finds it expired and refunds it.
-      this.logger.warn(`Could not cancel payment ${payment.id}: ${(error as Error).message}`);
-    }
-  }
-
-  private emit(
-    type: OUTBOX_EVENT_TYPE,
-    payment: PaymentRow,
-    actorId: number,
-    transaction: Transaction,
-    extra: Record<string, string> = {},
-  ): Promise<void> {
-    return this.database.dao.outboxEvents.add(
-      {
-        resourceType: RESOURCE_TYPE.ORDER,
-        resourceId: payment.orderId,
-        type,
-        payload: {
-          orderId: String(payment.orderId),
-          paymentId: String(payment.id),
-          amount: String(payment.amount),
-          ...extra,
-        },
-        traceContext: currentTraceparent(),
-        createdBy: actorId,
-        updatedBy: actorId,
-      },
-      transaction,
-    );
   }
 }

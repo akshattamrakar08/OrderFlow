@@ -13,7 +13,9 @@ export enum ORDER_PAYMENT_STATE {
 export enum WORKFLOW_CONTEXT {
   STOCK_STATUS = 'stockStatus',
   PAYMENT_STATUS = 'paymentStatus',
+  RESERVED_AT = 'reservedAt',
   HOLD_EXPIRES_AT = 'holdExpiresAt',
+  HOLD_EXTENDED = 'holdExtended',
   CANCEL_REASON = 'cancelReason',
 }
 

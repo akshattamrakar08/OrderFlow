@@ -13,7 +13,7 @@ import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { MESSAGING_TOKEN } from '../messaging/enums/messaging.enum';
 import { MessageBroker, type EventMessage } from '../messaging/interfaces/messaging.interface';
 import { SystemActorService } from '../users/system-actor.service';
-import { EVENT_ROUTES } from './event-routes';
+import { EVENT_DELAYS, EVENT_ROUTES } from './event-routes';
 import { OUTBOX_POLL } from './outbox.enum';
 
 /**
@@ -83,7 +83,12 @@ export class OutboxPublisher implements OnApplicationBootstrap, OnApplicationShu
     };
     try {
       for (const queue of EVENT_ROUTES[event.type]) {
-        await this.broker.send(queue, JSON.stringify(message));
+        await this.broker.send(queue, JSON.stringify(message), {
+          delaySeconds: Math.min(
+            EVENT_DELAYS[event.type]?.(event.payload) ?? 0,
+            OUTBOX_POLL.MAX_DELAY_SECONDS,
+          ),
+        });
       }
       await outboxEvents.markPublished(event.id, actorId);
       return true;

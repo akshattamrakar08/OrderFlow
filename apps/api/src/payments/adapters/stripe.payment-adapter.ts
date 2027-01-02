@@ -14,6 +14,7 @@ const STRIPE_EVENT_TO_PAYMENT_EVENT: Record<string, PAYMENT_EVENT | undefined> =
   'payment_intent.succeeded': PAYMENT_EVENT.SUCCEEDED,
   'payment_intent.payment_failed': PAYMENT_EVENT.FAILED,
   'payment_intent.canceled': PAYMENT_EVENT.CANCELED,
+  'payment_intent.requires_action': PAYMENT_EVENT.ACTION_REQUIRED,
   'charge.refunded': PAYMENT_EVENT.REFUNDED,
 };
 

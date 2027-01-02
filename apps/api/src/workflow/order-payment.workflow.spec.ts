@@ -5,32 +5,40 @@ import { OrderPaymentWorkflow } from './order-payment.workflow';
 const CONTEXT = { transaction: { tx: true }, actorId: 77, attempt: 1 } as never;
 const { RESERVED, CONFIRMING, CONFIRMED, CANCELLED, REFUND_PENDING, READY } = ORDER_PAYMENT_STATE;
 
-function setup(state: ORDER_PAYMENT_STATE | undefined) {
+function setup(state: ORDER_PAYMENT_STATE | undefined, stored: Record<string, unknown> = {}) {
   const workflows = {
-    getByResource: jest.fn().mockResolvedValue(state && { id: 1, state, resourceId: 5 }),
+    getByResource: jest
+      .fn()
+      .mockResolvedValue(state && { id: 1, state, resourceId: 5, context: stored }),
     update: jest.fn().mockResolvedValue(true),
   };
   const orders = { transition: jest.fn().mockResolvedValue(true) };
   const outboxEvents = { add: jest.fn().mockResolvedValue(undefined) };
-  const workflow = new OrderPaymentWorkflow({
-    dao: { workflows, orders, outboxEvents },
-  } as never);
+  const reservations = { tryReserve: jest.fn().mockResolvedValue(true) };
+  const workflow = new OrderPaymentWorkflow(
+    { dao: { workflows, orders, outboxEvents } } as never,
+    { workflow: { stockHoldMaxSeconds: 180 } } as never,
+    reservations as never,
+  );
   const run = (type: OUTBOX_EVENT_TYPE) =>
     workflow.handle({ type, resourceId: 5 } as never, CONTEXT);
   const rows = () => outboxEvents.add.mock.calls.map(([row]) => row);
   const emitted = () => rows().map((row) => row.type);
-  return { workflows, orders, run, emitted, rows };
+  return { workflows, orders, run, emitted, rows, reservations };
 }
 
 describe('OrderPaymentWorkflow', () => {
   it('claims the events that move it', () => {
-    expect(new OrderPaymentWorkflow({} as never).events.sort()).toEqual(
+    expect(new OrderPaymentWorkflow({} as never, {} as never, {} as never).events.sort()).toEqual(
       [
         OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED,
         OUTBOX_EVENT_TYPE.PAYMENT_FAILED,
         OUTBOX_EVENT_TYPE.PAYMENT_EXPIRED,
         OUTBOX_EVENT_TYPE.INVENTORY_COMMITTED,
         OUTBOX_EVENT_TYPE.INVENTORY_RELEASED,
+        OUTBOX_EVENT_TYPE.PAYMENT_ACTION_REQUIRED,
+        OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK,
+        OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED,
       ].sort(),
     );
   });
@@ -59,7 +67,7 @@ describe('OrderPaymentWorkflow', () => {
     await run(OUTBOX_EVENT_TYPE.INVENTORY_COMMITTED);
     expect(orders.transition).toHaveBeenCalledWith(
       5,
-      [ORDER_STATUS.PENDING],
+      [ORDER_STATUS.PENDING, ORDER_STATUS.CANCELLED],
       ORDER_STATUS.CONFIRMED,
       77,
       { tx: true },
@@ -107,8 +115,26 @@ describe('OrderPaymentWorkflow', () => {
     expect(workflows.update).not.toHaveBeenCalled();
   });
 
-  it('marks the payment for refund when it succeeds after the order was cancelled', async () => {
-    const { workflows, run, emitted } = setup(CANCELLED);
+  it('takes the stock again when paid after the hold ran out and the units are still there', async () => {
+    const { workflows, reservations, run, emitted } = setup(CANCELLED, {
+      cancelReason: ORDER_CANCEL_REASON.HOLD_EXPIRED,
+    });
+    await run(OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED);
+    expect(reservations.tryReserve).toHaveBeenCalledWith(5, 77, { tx: true });
+    expect(workflows.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ from: [CANCELLED], to: CONFIRMING }),
+      77,
+      { tx: true },
+    );
+    expect(emitted()).toEqual([OUTBOX_EVENT_TYPE.INVENTORY_COMMIT_REQUESTED]);
+  });
+
+  it('asks for a refund when paid after the hold ran out and the units are gone', async () => {
+    const { workflows, reservations, run, emitted } = setup(CANCELLED, {
+      cancelReason: ORDER_CANCEL_REASON.HOLD_EXPIRED,
+    });
+    reservations.tryReserve.mockResolvedValue(false);
     await run(OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED);
     expect(workflows.update).toHaveBeenCalledWith(
       1,
@@ -116,7 +142,111 @@ describe('OrderPaymentWorkflow', () => {
       77,
       { tx: true },
     );
-    expect(emitted()).toEqual([]);
+    expect(emitted()).toEqual([OUTBOX_EVENT_TYPE.PAYMENT_REFUND_REQUESTED]);
+  });
+
+  it('refunds without trying to retake stock when the order was cancelled for another reason', async () => {
+    const { reservations, run, emitted } = setup(CANCELLED, {
+      cancelReason: ORDER_CANCEL_REASON.OUT_OF_STOCK,
+    });
+    await run(OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED);
+    expect(reservations.tryReserve).not.toHaveBeenCalled();
+    expect(emitted()).toEqual([OUTBOX_EVENT_TYPE.PAYMENT_REFUND_REQUESTED]);
+  });
+
+  it('ends the workflow when the refund is recorded', async () => {
+    const { workflows, run } = setup(REFUND_PENDING);
+    await run(OUTBOX_EVENT_TYPE.PAYMENT_REFUNDED);
+    expect(workflows.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        from: [REFUND_PENDING],
+        to: ORDER_PAYMENT_STATE.REFUNDED,
+        completed: true,
+      }),
+      77,
+      { tx: true },
+    );
+  });
+
+  describe('the hold', () => {
+    const reservedAt = new Date(Date.now() - 60_000).toISOString();
+
+    it('expires when the check finds the deadline passed: releases, cancels and drops the payment', async () => {
+      const { orders, run, emitted, rows } = setup(RESERVED, {
+        reservedAt,
+        holdExpiresAt: new Date(Date.now() - 1_000).toISOString(),
+      });
+      await run(OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK);
+      expect(orders.transition).toHaveBeenCalledWith(
+        5,
+        [ORDER_STATUS.PENDING],
+        ORDER_STATUS.CANCELLED,
+        77,
+        { tx: true },
+      );
+      expect(emitted()).toEqual([
+        OUTBOX_EVENT_TYPE.INVENTORY_RELEASE_REQUESTED,
+        OUTBOX_EVENT_TYPE.ORDER_CANCELLED,
+        OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED,
+      ]);
+      expect(rows()[1].payload).toEqual({ orderId: '5', reason: ORDER_CANCEL_REASON.HOLD_EXPIRED });
+    });
+
+    it('does nothing when the hold was stretched and is not due yet', async () => {
+      const { workflows, run } = setup(RESERVED, {
+        reservedAt,
+        holdExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+      await run(OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK);
+      expect(workflows.update).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the order already moved on', async () => {
+      const { workflows, run } = setup(CONFIRMING, { holdExpiresAt: new Date(0).toISOString() });
+      await run(OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK);
+      expect(workflows.update).not.toHaveBeenCalled();
+    });
+
+    it('stretches the hold once to the cap and schedules a new check', async () => {
+      const { workflows, run, rows } = setup(RESERVED, {
+        reservedAt,
+        holdExpiresAt: new Date(Date.parse(reservedAt) + 60_000).toISOString(),
+      });
+      await run(OUTBOX_EVENT_TYPE.PAYMENT_ACTION_REQUIRED);
+      const capped = new Date(Date.parse(reservedAt) + 180_000).toISOString();
+      expect(workflows.update).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          from: [RESERVED],
+          to: RESERVED,
+          context: { holdExpiresAt: capped, holdExtended: true },
+        }),
+        77,
+        { tx: true },
+      );
+      expect(rows()).toEqual([
+        expect.objectContaining({
+          type: OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK,
+          payload: { orderId: '5', dueAt: capped },
+        }),
+      ]);
+    });
+
+    it('does not stretch a hold that is already at the cap', async () => {
+      const { workflows, run } = setup(RESERVED, {
+        reservedAt,
+        holdExpiresAt: new Date(Date.parse(reservedAt) + 180_000).toISOString(),
+      });
+      await run(OUTBOX_EVENT_TYPE.PAYMENT_ACTION_REQUIRED);
+      expect(workflows.update).not.toHaveBeenCalled();
+    });
+
+    it('ignores the bank step starting when nothing is held', async () => {
+      const { workflows, run } = setup(CANCELLED, { reservedAt });
+      await run(OUTBOX_EVENT_TYPE.PAYMENT_ACTION_REQUIRED);
+      expect(workflows.update).not.toHaveBeenCalled();
+    });
   });
 
   it('ignores an order that has no workflow', async () => {

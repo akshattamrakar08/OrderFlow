@@ -53,7 +53,10 @@ describe('WorkflowService.attemptPayment', () => {
       77,
       TX,
     );
-    expect(emitted()).toEqual([OUTBOX_EVENT_TYPE.INVENTORY_RESERVED]);
+    expect(emitted()).toEqual([
+      OUTBOX_EVENT_TYPE.INVENTORY_RESERVED,
+      OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK,
+    ]);
   });
 
   it('does nothing when the hold already stands', async () => {
@@ -86,9 +89,10 @@ describe('WorkflowService.attemptPayment', () => {
     const rows = outboxEvents.add.mock.calls.map(([row]) => row);
     expect(rows.map((row) => row.type)).toEqual([
       OUTBOX_EVENT_TYPE.INVENTORY_RESERVATION_FAILED,
+      OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED,
       OUTBOX_EVENT_TYPE.ORDER_CANCELLED,
     ]);
-    expect(rows[1].payload).toEqual({ orderId: '5', reason: ORDER_CANCEL_REASON.OUT_OF_STOCK });
+    expect(rows[2].payload).toEqual({ orderId: '5', reason: ORDER_CANCEL_REASON.OUT_OF_STOCK });
   });
 
   it('does not cancel for an error that is not a shortage', async () => {
