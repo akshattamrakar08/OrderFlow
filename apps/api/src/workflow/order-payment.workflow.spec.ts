@@ -2,7 +2,13 @@ import { ORDER_CANCEL_REASON, ORDER_STATUS, OUTBOX_EVENT_TYPE } from '@datastore
 import { ORDER_PAYMENT_STATE } from './enums/workflow.enum';
 import { OrderPaymentWorkflow } from './order-payment.workflow';
 
-const CONTEXT = { transaction: { tx: true }, actorId: 77, attempt: 1 } as never;
+const after: Array<() => void> = [];
+const CONTEXT = {
+  transaction: { tx: true },
+  actorId: 77,
+  attempt: 1,
+  afterCommit: (task: () => void) => after.push(task),
+} as never;
 const { RESERVED, CONFIRMING, CONFIRMED, CANCELLED, REFUND_PENDING, READY } = ORDER_PAYMENT_STATE;
 
 function setup(state: ORDER_PAYMENT_STATE | undefined, stored: Record<string, unknown> = {}) {
@@ -15,21 +21,25 @@ function setup(state: ORDER_PAYMENT_STATE | undefined, stored: Record<string, un
   const orders = { transition: jest.fn().mockResolvedValue(true) };
   const outboxEvents = { add: jest.fn().mockResolvedValue(undefined) };
   const reservations = { tryReserve: jest.fn().mockResolvedValue(true) };
+  const updates = { publish: jest.fn() };
   const workflow = new OrderPaymentWorkflow(
     { dao: { workflows, orders, outboxEvents } } as never,
     { workflow: { stockHoldMaxSeconds: 180 } } as never,
     reservations as never,
+    updates as never,
   );
   const run = (type: OUTBOX_EVENT_TYPE) =>
     workflow.handle({ type, resourceId: 5 } as never, CONTEXT);
   const rows = () => outboxEvents.add.mock.calls.map(([row]) => row);
   const emitted = () => rows().map((row) => row.type);
-  return { workflows, orders, run, emitted, rows, reservations };
+  return { workflows, orders, run, emitted, rows, reservations, updates };
 }
 
 describe('OrderPaymentWorkflow', () => {
   it('claims the events that move it', () => {
-    expect(new OrderPaymentWorkflow({} as never, {} as never, {} as never).events.sort()).toEqual(
+    expect(
+      new OrderPaymentWorkflow({} as never, {} as never, {} as never, {} as never).events.sort(),
+    ).toEqual(
       [
         OUTBOX_EVENT_TYPE.PAYMENT_SUCCEEDED,
         OUTBOX_EVENT_TYPE.PAYMENT_FAILED,
@@ -73,6 +83,15 @@ describe('OrderPaymentWorkflow', () => {
       { tx: true },
     );
     expect(emitted()).toEqual([OUTBOX_EVENT_TYPE.ORDER_CONFIRMED]);
+  });
+
+  it('tells the browser the order was confirmed, but only after the commit', async () => {
+    const { run, updates } = setup(CONFIRMING);
+    after.length = 0;
+    await run(OUTBOX_EVENT_TYPE.INVENTORY_COMMITTED);
+    expect(updates.publish).not.toHaveBeenCalled();
+    after.forEach((task) => task());
+    expect(updates.publish).toHaveBeenCalledWith(5);
   });
 
   it('ignores a commit result when it is not waiting for one', async () => {
@@ -191,6 +210,18 @@ describe('OrderPaymentWorkflow', () => {
         OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED,
       ]);
       expect(rows()[1].payload).toEqual({ orderId: '5', reason: ORDER_CANCEL_REASON.HOLD_EXPIRED });
+    });
+
+    it('tells the browser the order was cancelled, but only after the commit', async () => {
+      const { run, updates } = setup(RESERVED, {
+        reservedAt,
+        holdExpiresAt: new Date(Date.now() - 1_000).toISOString(),
+      });
+      after.length = 0;
+      await run(OUTBOX_EVENT_TYPE.STOCK_HOLD_CHECK);
+      expect(updates.publish).not.toHaveBeenCalled();
+      after.forEach((task) => task());
+      expect(updates.publish).toHaveBeenCalledWith(5);
     });
 
     it('does nothing when the hold was stretched and is not due yet', async () => {

@@ -7,6 +7,8 @@ export interface IntegrationUserMappingsDao {
     row: NewIntegrationUserMappingRow,
     transaction?: Transaction,
   ): Promise<IntegrationUserMappingRow>;
+  /** Forgets the link, for example when the customer was removed at the provider. */
+  delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
   getByUser(
     userIdentityId: number,
     integrationId: number,

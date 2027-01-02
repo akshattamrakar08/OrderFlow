@@ -1,3 +1,4 @@
+import { PAYMENT_STATUS } from '../../payments/enums/payment.enum';
 import { ORDER_STATUS } from '../enums/order.enum';
 
 export interface OrderLineInput {
@@ -21,4 +22,11 @@ export interface OrderPage {
   total: number;
   limit: number;
   offset: number;
+}
+
+/** An order and its payment as the server last saw them: two separate statuses. */
+export interface OrderUpdate {
+  orderId: string;
+  orderStatus: ORDER_STATUS;
+  paymentStatus: PAYMENT_STATUS | null;
 }

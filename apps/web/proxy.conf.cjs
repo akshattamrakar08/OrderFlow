@@ -15,4 +15,5 @@ module.exports = {
   '/orders': { ...API, bypass },
   '/payments': { ...API, bypass },
   '/health': { ...API, bypass },
+  '/ws': { ...API, ws: true },
 };

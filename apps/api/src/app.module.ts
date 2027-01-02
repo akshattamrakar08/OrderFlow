@@ -15,6 +15,7 @@ import { OutboxModule } from './outbox/outbox.module';
 import { WorkflowModule } from './workflow/workflow.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
+import { RealtimeModule } from './realtime/realtime.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { PaymentsModule } from './payments/payments.module';
     InventoryModule,
     OrdersModule,
     PaymentsModule,
+    RealtimeModule,
     OutboxModule,
     WorkflowModule,
     NotificationsModule,

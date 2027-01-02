@@ -50,6 +50,16 @@ export class SessionCookies {
     return this.read(request, COOKIE_NAME.ACCESS_TOKEN);
   }
 
+  /** For a connection that is upgraded to a WebSocket, which no cookie parser has seen. */
+  readAccessTokenFromHeader(header: string | undefined): string | undefined {
+    const pair = header
+      ?.split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${COOKIE_NAME.ACCESS_TOKEN}=`));
+    const value = pair?.slice(COOKIE_NAME.ACCESS_TOKEN.length + 1);
+    return value ? decodeURIComponent(value) : undefined;
+  }
+
   readRefreshToken(request: Request): string | undefined {
     return this.read(request, COOKIE_NAME.REFRESH_TOKEN);
   }

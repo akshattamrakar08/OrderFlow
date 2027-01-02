@@ -3,6 +3,7 @@ import { ConfigModule } from '../config/config.module';
 import { DatastoreModule } from '../datastore/datastore.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { MessagingModule } from '../messaging/messaging.module';
+import { RealtimeModule } from '../realtime/realtime.module';
 import { WORKFLOW_TOKEN } from './enums/workflow.enum';
 import type { Workflow } from './interfaces/workflow.interface';
 import { OrderPaymentWorkflow } from './order-payment.workflow';
@@ -16,7 +17,7 @@ import { WorkflowService } from './workflow.service';
  * to the `WORKFLOW_TOKEN.WORKFLOWS` list. The factory finds it by the events it claims.
  */
 @Module({
-  imports: [ConfigModule, DatastoreModule, MessagingModule, InventoryModule],
+  imports: [ConfigModule, DatastoreModule, MessagingModule, InventoryModule, RealtimeModule],
   controllers: [WorkflowController],
   providers: [
     OrderPaymentWorkflow,

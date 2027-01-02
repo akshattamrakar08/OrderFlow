@@ -12,6 +12,7 @@ import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { QUEUE } from '../messaging/enums/messaging.enum';
 import type { HandlerContext, MessageHandler } from '../messaging/interfaces/messaging.interface';
 import { MessageConsumer } from '../messaging/message-consumer.service';
+import { OrderUpdatesFeed } from '../realtime/order-updates.feed';
 import { PAYMENT_ADAPTER, PAYMENT_KEY_PREFIX } from './enums/payments.enum';
 import type { PaymentAdapter } from './interfaces/payment-adapter.interface';
 
@@ -29,7 +30,8 @@ export class PaymentMessageHandler implements MessageHandler, OnModuleInit {
   readonly component = SYSTEM_COMPONENT.PAYMENT_WORKER;
   private readonly logger = new Logger(PaymentMessageHandler.name);
   private readonly steps: Partial<Record<OUTBOX_EVENT_TYPE, Step>> = {
-    [OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED]: (payment) => this.cancel(payment),
+    [OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED]: (payment, context) =>
+      this.cancel(payment, context),
     [OUTBOX_EVENT_TYPE.PAYMENT_REFUND_REQUESTED]: (payment, context) =>
       this.refund(payment, context),
   };
@@ -38,6 +40,7 @@ export class PaymentMessageHandler implements MessageHandler, OnModuleInit {
     @Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection,
     @Inject(PAYMENT_ADAPTER) private readonly adapter: PaymentAdapter,
     private readonly consumers: MessageConsumer,
+    private readonly feed: OrderUpdatesFeed,
   ) {}
 
   onModuleInit(): void {
@@ -54,18 +57,37 @@ export class PaymentMessageHandler implements MessageHandler, OnModuleInit {
     }
   }
 
-  /** Perhaps it was just paid: then the success notification finds the order cancelled and refunds it. */
-  private async cancel(payment: PaymentRow): Promise<void> {
+  /**
+   * Once the provider has dropped the payment it is recorded as cancelled here, so the customer
+   * sees it at once and not only when the provider's notification arrives. Perhaps it was just
+   * paid: then the provider refuses, the payment stays as it is, and the success notification
+   * finds the order cancelled and refunds it.
+   */
+  private async cancel(
+    payment: PaymentRow,
+    { transaction, actorId, afterCommit }: HandlerContext,
+  ): Promise<void> {
     try {
       await this.adapter.cancel(payment.providerRef as string);
     } catch (error) {
       this.logger.warn(`Could not cancel payment ${payment.id}: ${(error as Error).message}`);
+      return;
+    }
+    const moved = await this.database.dao.payments.transition(
+      payment.id,
+      [PAYMENT_STATUS.PENDING],
+      PAYMENT_STATUS.EXPIRED,
+      actorId,
+      transaction,
+    );
+    if (moved) {
+      afterCommit(() => this.feed.publish(payment.orderId));
     }
   }
 
   private async refund(
     payment: PaymentRow,
-    { transaction, actorId }: HandlerContext,
+    { transaction, actorId, afterCommit }: HandlerContext,
   ): Promise<void> {
     const { payments, outboxEvents } = this.database.dao;
     if (payment.status === PAYMENT_STATUS.REFUNDED) {
@@ -90,6 +112,7 @@ export class PaymentMessageHandler implements MessageHandler, OnModuleInit {
       transaction,
     );
     if (moved) {
+      afterCommit(() => this.feed.publish(payment.orderId));
       await outboxEvents.add(
         {
           resourceType: RESOURCE_TYPE.ORDER,

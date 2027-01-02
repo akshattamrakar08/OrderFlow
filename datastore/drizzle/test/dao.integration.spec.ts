@@ -17,6 +17,7 @@ import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import { addressAssociations } from '../schema/address-associations.schema';
 import { addresses } from '../schema/addresses.schema';
 import { customers } from '../schema/customers.schema';
+import { integrationUserMappings } from '../schema/integration-user-mappings.schema';
 import { inventory } from '../schema/inventory.schema';
 import { userIdentities } from '../schema/user-identities.schema';
 import { userIdentityAssociations } from '../schema/user-identity-associations.schema';
@@ -108,6 +109,9 @@ describe('DAOs (integration)', () => {
       await db.delete(customers).where(inArray(customers.id, created.customers));
     }
     if (created.identities.length) {
+      await db
+        .delete(integrationUserMappings)
+        .where(inArray(integrationUserMappings.userIdentityId, created.identities));
       await db.delete(userIdentities).where(inArray(userIdentities.id, created.identities));
     }
     Object.values(created).forEach((ids) => (ids.length = 0));
@@ -446,6 +450,33 @@ describe('DAOs (integration)', () => {
       });
       expect(await dao.inventory.release(item.id, 1, ACTOR_ID)).toBe(false);
       expect(await dao.inventory.sell(item.id, 1, ACTOR_ID)).toBe(false);
+    });
+  });
+
+  describe('integration user mappings', () => {
+    it('forgets a link so the same user can be linked again to a new customer', async () => {
+      const user = await newIdentity('mapping');
+      const stripe = await dao.integrations.getByProvider(
+        INTEGRATION_TYPE.PAYMENT,
+        INTEGRATION_PROVIDER.STRIPE,
+      );
+      const link = (providerRef: string) =>
+        dao.integrationUserMappings.add({
+          userIdentityId: user.id,
+          integrationId: stripe!.id,
+          providerRef,
+          createdBy: ACTOR_ID,
+          updatedBy: ACTOR_ID,
+        });
+      const first = await link('cus_first');
+      await expect(link('cus_again')).rejects.toBeInstanceOf(DatabaseError);
+      expect(await dao.integrationUserMappings.delete(first.id, ACTOR_ID)).toBe(true);
+      expect(await dao.integrationUserMappings.delete(first.id, ACTOR_ID)).toBe(false);
+      expect(await dao.integrationUserMappings.getByUser(user.id, stripe!.id)).toBeUndefined();
+      await link('cus_second');
+      expect((await dao.integrationUserMappings.getByUser(user.id, stripe!.id))?.providerRef).toBe(
+        'cus_second',
+      );
     });
   });
 

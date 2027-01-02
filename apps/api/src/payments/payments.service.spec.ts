@@ -1,8 +1,9 @@
+import { PaymentCustomerMissingError } from './payment-customer-missing.error';
 import { INTEGRATION_PROVIDER, ORDER_STATUS, OUTBOX_EVENT_TYPE, PAYMENT_STATUS } from '@datastore';
 import { ERROR_CODE } from '@utility/errors';
 import { ENV_VAR } from '../common/enums/runtime.enum';
 import { PAYMENT_EVENT } from './enums/payments.enum';
-import { PaymentStatusFeed } from './payment-status-feed.service';
+import { OrderUpdatesFeed } from '../realtime/order-updates.feed';
 import { PaymentsService } from './payments.service';
 
 const USER = 80_000_000_000_001;
@@ -58,6 +59,7 @@ function setup() {
     integrationUserMappings: {
       getByUser: jest.fn().mockResolvedValue({ providerRef: 'cus_1' }),
       add: jest.fn().mockResolvedValue({}),
+      delete: jest.fn().mockResolvedValue(true),
     },
     integrations: { getByProvider: jest.fn().mockResolvedValue({ id: 7 }) },
     integrationCurrencies: {
@@ -89,7 +91,7 @@ function setup() {
     },
   };
   const actors = { getActorId: jest.fn().mockResolvedValue(WORKER) };
-  const feed = new PaymentStatusFeed();
+  const feed = new OrderUpdatesFeed();
   const service = new PaymentsService(
     database as never,
     config as never,
@@ -350,10 +352,49 @@ describe('PaymentsService', () => {
       const { dao, adapter, service } = setup();
       dao.integrationUserMappings.getByUser.mockResolvedValue(undefined);
       await service.start(USER, 10);
-      expect(adapter.ensureCustomer).toHaveBeenCalledWith(USER);
+      expect(adapter.ensureCustomer).toHaveBeenCalledWith(USER, undefined);
       expect(dao.integrationUserMappings.add).toHaveBeenCalledWith(
         expect.objectContaining({ userIdentityId: USER, providerRef: 'cus_new' }),
       );
+    });
+
+    it('onboards the user again when the customer was deleted at the provider', async () => {
+      const { dao, adapter, service } = setup();
+      dao.integrationUserMappings.getByUser
+        .mockResolvedValueOnce({ id: 5, providerRef: 'cus_gone' })
+        .mockResolvedValueOnce({ id: 5, providerRef: 'cus_gone' })
+        .mockResolvedValue(undefined);
+      adapter.createPayment
+        .mockRejectedValueOnce(new PaymentCustomerMissingError())
+        .mockResolvedValue({ providerRef: 'pi_1', clientSecret: 'secret' });
+      adapter.ensureCustomer.mockResolvedValue('cus_fresh');
+      const started = await service.start(USER, 10);
+      expect(dao.integrationUserMappings.delete).toHaveBeenCalledWith(5, USER);
+      expect(adapter.ensureCustomer).toHaveBeenCalledWith(USER, 'cus_gone');
+      expect(dao.integrationUserMappings.add).toHaveBeenCalledWith(
+        expect.objectContaining({ providerRef: 'cus_fresh' }),
+      );
+      expect(adapter.createPayment).toHaveBeenLastCalledWith(
+        expect.objectContaining({ customerRef: 'cus_fresh' }),
+      );
+      expect(started.clientSecret).toBe('secret');
+    });
+
+    it('says the provider is unavailable when the new customer is gone as well', async () => {
+      const { dao, adapter, service } = setup();
+      dao.integrationUserMappings.getByUser.mockResolvedValue(undefined);
+      adapter.createPayment.mockRejectedValue(new PaymentCustomerMissingError());
+      await expect(service.start(USER, 10)).rejects.toMatchObject({
+        code: ERROR_CODE.PAYMENT_PROVIDER_UNAVAILABLE,
+      });
+    });
+
+    it('lists no cards and forgets the customer when it was deleted at the provider', async () => {
+      const { dao, adapter, service } = setup();
+      dao.integrationUserMappings.getByUser.mockResolvedValue({ id: 5, providerRef: 'cus_gone' });
+      adapter.listMethods.mockRejectedValue(new PaymentCustomerMissingError());
+      expect(await service.listMethods(USER)).toEqual({ items: [] });
+      expect(dao.integrationUserMappings.delete).toHaveBeenCalledWith(5, USER);
     });
 
     it('lists no cards for someone who has never paid, without calling the provider', async () => {
@@ -380,47 +421,7 @@ describe('PaymentsService', () => {
       dao.payments.getById.mockResolvedValue(payment({ status: PAYMENT_STATUS.SUCCEEDED }));
       const published = jest.spyOn(feed, 'publish');
       await service.handleWebhook(Buffer.from('{}'), 'sig');
-      expect(published).toHaveBeenCalledWith(10, PAYMENT_STATUS.SUCCEEDED);
-    });
-  });
-
-  describe('watchStatus', () => {
-    const collect = async (service: PaymentsService) => {
-      const seen: PAYMENT_STATUS[] = [];
-      const stream = await service.watchStatus(USER, 10);
-      return {
-        seen,
-        done: new Promise<void>((resolve) =>
-          stream.subscribe({ next: (s) => seen.push(s), complete: resolve }),
-        ),
-      };
-    };
-
-    it('says the current status and ends at once when it is already final', async () => {
-      const { dao, service } = setup();
-      dao.payments.getByOrderId.mockResolvedValue(payment({ status: PAYMENT_STATUS.SUCCEEDED }));
-      const { seen, done } = await collect(service);
-      await done;
-      expect(seen).toEqual([PAYMENT_STATUS.SUCCEEDED]);
-    });
-
-    it('pushes the change the webhook makes and then ends', async () => {
-      const { dao, feed, service } = setup();
-      dao.payments.getByOrderId.mockResolvedValue(payment());
-      const { seen, done } = await collect(service);
-      feed.publish(10, PAYMENT_STATUS.SUCCEEDED);
-      await done;
-      expect(seen).toEqual([PAYMENT_STATUS.PENDING, PAYMENT_STATUS.SUCCEEDED]);
-    });
-
-    it('does not show it to someone else or for an order without a payment', async () => {
-      const { service } = setup();
-      await expect(service.watchStatus(USER, 10)).rejects.toMatchObject({
-        code: ERROR_CODE.PAYMENT_NOT_FOUND,
-      });
-      await expect(service.watchStatus(USER + 1, 10)).rejects.toMatchObject({
-        code: ERROR_CODE.ORDER_NOT_FOUND,
-      });
+      expect(published).toHaveBeenCalledWith(10);
     });
   });
 

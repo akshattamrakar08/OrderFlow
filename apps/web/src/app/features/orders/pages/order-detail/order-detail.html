@@ -15,7 +15,16 @@
       <header animate.enter="enter-up">
         <h1 class="t-title">Order {{ order.id }}</h1>
         <p class="muted">{{ order.createdAt | date: 'medium' }}</p>
-        <span class="chip" [attr.data-status]="order.status">{{ statusLabel[order.status] }}</span>
+        <div class="statuses">
+          <span class="chip" [attr.data-status]="order.status"
+            >Order: {{ statusLabel[order.status] }}</span
+          >
+          @if (paymentStatus(); as payment) {
+            <span class="chip" [attr.data-level]="paymentLevel[payment]"
+              >Payment: {{ paymentLabel[payment] }}</span
+            >
+          }
+        </div>
         @if (order.status === statuses.PENDING) {
           <a appButton [routerLink]="['/orders', order.id, 'pay']">Pay now</a>
         }

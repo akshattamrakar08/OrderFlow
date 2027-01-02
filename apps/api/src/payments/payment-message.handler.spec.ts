@@ -2,7 +2,13 @@ import { CONSUMER, OUTBOX_EVENT_TYPE, PAYMENT_STATUS } from '@datastore';
 import { PaymentMessageHandler } from './payment-message.handler';
 
 const TX = { tx: true };
-const CONTEXT = { transaction: TX, actorId: 77, attempt: 1 } as never;
+const after: Array<() => void> = [];
+const CONTEXT = {
+  transaction: TX,
+  actorId: 77,
+  attempt: 1,
+  afterCommit: (task: () => void) => after.push(task),
+} as never;
 
 function setup(
   payment: object | null = {
@@ -23,14 +29,16 @@ function setup(
     refund: jest.fn().mockResolvedValue(undefined),
   };
   const consumers = { register: jest.fn() };
+  const feed = { publish: jest.fn() };
   const handler = new PaymentMessageHandler(
     { dao: { payments, outboxEvents } } as never,
     adapter as never,
     consumers as never,
+    feed as never,
   );
   const run = (type: OUTBOX_EVENT_TYPE) =>
     handler.handle({ type, resourceId: 5 } as never, CONTEXT);
-  return { payments, outboxEvents, adapter, consumers, handler, run };
+  return { payments, outboxEvents, adapter, consumers, feed, handler, run };
 }
 
 describe('PaymentMessageHandler', () => {
@@ -47,10 +55,32 @@ describe('PaymentMessageHandler', () => {
     expect(adapter.cancel).toHaveBeenCalledWith('pi_1');
   });
 
+  it('tells the waiting browser about the cancellation only after the commit', async () => {
+    const { feed, run } = setup();
+    after.length = 0;
+    await run(OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED);
+    expect(feed.publish).not.toHaveBeenCalled();
+    after.forEach((task) => task());
+    expect(feed.publish).toHaveBeenCalledWith(5);
+  });
+
+  it('records the payment as cancelled once the provider has dropped it, with no webhook needed', async () => {
+    const { payments, run } = setup();
+    await run(OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED);
+    expect(payments.transition).toHaveBeenCalledWith(
+      40,
+      [PAYMENT_STATUS.PENDING],
+      PAYMENT_STATUS.EXPIRED,
+      77,
+      TX,
+    );
+  });
+
   it('carries on when the provider cannot cancel, because it may just have been paid', async () => {
-    const { adapter, run } = setup();
+    const { adapter, payments, run } = setup();
     adapter.cancel.mockRejectedValue(new Error('already paid'));
     await expect(run(OUTBOX_EVENT_TYPE.PAYMENT_CANCEL_REQUESTED)).resolves.toBeUndefined();
+    expect(payments.transition).not.toHaveBeenCalled();
   });
 
   it('refunds with the same key every time, records it and says so', async () => {

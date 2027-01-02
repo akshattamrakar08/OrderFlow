@@ -1,4 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
+import { affectedRows, softDeleteValues } from './dao.util';
 import type { IntegrationUserMappingsDao } from '../interfaces/dao.interface';
 import type { DatabaseLogger } from '../interfaces/database-logger.interface';
 import { integrationUserMappings } from '../schema/integration-user-mappings.schema';
@@ -27,6 +28,16 @@ export class IntegrationUserMappingsDrizzleDao
         .from(integrationUserMappings)
         .where(eq(integrationUserMappings.id, result.insertId));
       return inserted;
+    });
+  }
+
+  delete(id: number, actorId: number, transaction?: Transaction): Promise<boolean> {
+    return this.run('delete', { id, actorId }, transaction, async () => {
+      const [result] = await this.executor(transaction)
+        .update(integrationUserMappings)
+        .set(softDeleteValues(actorId))
+        .where(and(eq(integrationUserMappings.id, id), isNull(integrationUserMappings.deletedAt)));
+      return affectedRows(result) > 0;
     });
   }
 

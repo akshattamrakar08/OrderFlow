@@ -13,6 +13,7 @@ import { addOrderEvent } from '../common/order-event';
 import { CONFIG_TOKEN } from '../config/enums/config.enum';
 import type { AppConfig } from '../config/interfaces/app-config.interface';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
+import { OrderUpdatesFeed } from '../realtime/order-updates.feed';
 import { InventoryReservationService } from '../inventory/inventory-reservation.service';
 import { MILLIS, ORDER_PAYMENT_STATE, STOCK_STATUS, WORKFLOW_CONTEXT } from './enums/workflow.enum';
 
@@ -33,6 +34,7 @@ export class WorkflowService {
     @Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection,
     @Inject(CONFIG_TOKEN.APP_CONFIG) private readonly config: AppConfig,
     private readonly reservations: InventoryReservationService,
+    private readonly updates: OrderUpdatesFeed,
   ) {}
 
   /** Holds the stock of the order. Repeating it while the hold stands changes nothing. */
@@ -145,6 +147,7 @@ export class WorkflowService {
         transaction,
       );
     });
+    this.updates.publish(orderId);
   }
 
   private async getOrStart(order: OrderRow, actorId: number): Promise<WorkflowRow> {

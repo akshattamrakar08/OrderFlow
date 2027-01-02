@@ -1,6 +1,7 @@
 import { INTEGRATION_PROVIDER } from '@datastore';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 import Stripe from 'stripe';
+import { PaymentCustomerMissingError } from '../payment-customer-missing.error';
 import { PAYMENT_EVENT, PAYMENT_KEY_PREFIX, PAYMENT_METADATA } from '../enums/payments.enum';
 import type {
   CreatePaymentInput,
@@ -32,36 +33,41 @@ export class StripePaymentAdapter implements PaymentAdapter {
   }
 
   async createPayment(input: CreatePaymentInput): Promise<ProviderPayment> {
-    const intent = await this.stripe.paymentIntents.create(
-      {
-        amount: input.amount,
-        currency: input.currency,
-        description: input.description,
-        customer: input.customerRef,
-        automatic_payment_methods: { enabled: true },
-        metadata: {
-          [PAYMENT_METADATA.PAYMENT_ID]: String(input.paymentId),
-          [PAYMENT_METADATA.ORDER_ID]: String(input.orderId),
+    const intent = await missingCustomerAware(() =>
+      this.stripe.paymentIntents.create(
+        {
+          amount: input.amount,
+          currency: input.currency,
+          description: input.description,
+          customer: input.customerRef,
+          automatic_payment_methods: { enabled: true },
+          metadata: {
+            [PAYMENT_METADATA.PAYMENT_ID]: String(input.paymentId),
+            [PAYMENT_METADATA.ORDER_ID]: String(input.orderId),
+          },
         },
-      },
-      { idempotencyKey: input.idempotencyKey },
+        { idempotencyKey: input.idempotencyKey },
+      ),
     );
     return { providerRef: intent.id, clientSecret: requireSecret(intent) };
   }
 
-  async ensureCustomer(userIdentityId: number): Promise<string> {
+  async ensureCustomer(userIdentityId: number, replacing?: string): Promise<string> {
+    const key = `${PAYMENT_KEY_PREFIX.CUSTOMER}${userIdentityId}`;
     const customer = await this.stripe.customers.create(
       { metadata: { [PAYMENT_METADATA.USER_IDENTITY_ID]: String(userIdentityId) } },
-      { idempotencyKey: `${PAYMENT_KEY_PREFIX.CUSTOMER}${userIdentityId}` },
+      { idempotencyKey: replacing ? `${key}-after-${replacing}` : key },
     );
     return customer.id;
   }
 
   async listMethods(customerRef: string): Promise<ProviderPaymentMethod[]> {
-    const methods = await this.stripe.customers.listPaymentMethods(customerRef, {
-      type: 'card',
-      limit: SAVED_METHODS_LIMIT,
-    });
+    const methods = await missingCustomerAware(() =>
+      this.stripe.customers.listPaymentMethods(customerRef, {
+        type: 'card',
+        limit: SAVED_METHODS_LIMIT,
+      }),
+    );
     return methods.data.flatMap((method) =>
       method.card
         ? [
@@ -78,15 +84,21 @@ export class StripePaymentAdapter implements PaymentAdapter {
   }
 
   async createCustomerSession(customerRef: string): Promise<string> {
-    const session = await this.stripe.customerSessions.create({
-      customer: customerRef,
-      components: {
-        payment_element: {
-          enabled: true,
-          features: { payment_method_save: 'enabled', payment_method_redisplay: 'disabled' },
+    const session = await missingCustomerAware(() =>
+      this.stripe.customerSessions.create({
+        customer: customerRef,
+        components: {
+          payment_element: {
+            enabled: true,
+            features: {
+              payment_method_save: 'enabled',
+              payment_method_save_usage: 'off_session',
+              payment_method_redisplay: 'disabled',
+            },
+          },
         },
-      },
-    });
+      }),
+    );
     return session.client_secret;
   }
 
@@ -112,6 +124,22 @@ export class StripePaymentAdapter implements PaymentAdapter {
     const type = STRIPE_EVENT_TO_PAYMENT_EVENT[event.type];
     const providerRef = type && paymentIntentOf(event);
     return type && providerRef ? { type, providerRef } : undefined;
+  }
+}
+
+/** Stripe answers `resource_missing` for a customer that was deleted in its dashboard. */
+async function missingCustomerAware<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (
+      error instanceof Stripe.errors.StripeInvalidRequestError &&
+      error.code === 'resource_missing' &&
+      /customer/i.test(error.param ?? error.message)
+    ) {
+      throw new PaymentCustomerMissingError();
+    }
+    throw error;
   }
 }
 

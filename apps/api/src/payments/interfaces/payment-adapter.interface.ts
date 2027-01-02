@@ -43,8 +43,12 @@ export interface ProviderEvent {
 export interface PaymentAdapter {
   readonly provider: INTEGRATION_PROVIDER;
   createPayment(input: CreatePaymentInput): Promise<ProviderPayment>;
-  /** The customer for one of our users; the same user always gets the same customer. */
-  ensureCustomer(userIdentityId: number): Promise<string>;
+  /**
+   * The customer for one of our users; the same user always gets the same customer. When the
+   * earlier customer is gone at the provider, pass its reference as `replacing` to get a new one.
+   * Methods that use a customer throw `PaymentCustomerMissingError` when it is gone.
+   */
+  ensureCustomer(userIdentityId: number, replacing?: string): Promise<string>;
   listMethods(customerRef: string): Promise<ProviderPaymentMethod[]>;
   /** Lets the payment form offer "save this card" for the customer. */
   createCustomerSession(customerRef: string): Promise<string>;

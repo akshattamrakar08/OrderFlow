@@ -11,6 +11,7 @@ import { addOrderEvent } from '../common/order-event';
 import { CONFIG_TOKEN } from '../config/enums/config.enum';
 import type { AppConfig } from '../config/interfaces/app-config.interface';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
+import { OrderUpdatesFeed } from '../realtime/order-updates.feed';
 import { InventoryReservationService } from '../inventory/inventory-reservation.service';
 import type { HandlerContext } from '../messaging/interfaces/messaging.interface';
 import {
@@ -87,6 +88,7 @@ export class OrderPaymentWorkflow implements Workflow {
     @Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection,
     @Inject(CONFIG_TOKEN.APP_CONFIG) private readonly config: AppConfig,
     private readonly reservations: InventoryReservationService,
+    private readonly updates: OrderUpdatesFeed,
   ) {}
 
   async handle(event: OutboxEventRow, context: HandlerContext): Promise<void> {
@@ -216,6 +218,7 @@ export class OrderPaymentWorkflow implements Workflow {
       context.transaction,
     );
     await this.emit(OUTBOX_EVENT_TYPE.ORDER_CONFIRMED, workflow, context);
+    context.afterCommit(() => this.updates.publish(workflow.resourceId));
   }
 
   private async onReleased(workflow: WorkflowRow, context: HandlerContext): Promise<void> {
@@ -258,6 +261,7 @@ export class OrderPaymentWorkflow implements Workflow {
       await this.emit(OUTBOX_EVENT_TYPE.INVENTORY_RELEASE_REQUESTED, workflow, context);
     }
     await this.emit(OUTBOX_EVENT_TYPE.ORDER_CANCELLED, workflow, context, { reason });
+    context.afterCommit(() => this.updates.publish(workflow.resourceId));
     return true;
   }
 

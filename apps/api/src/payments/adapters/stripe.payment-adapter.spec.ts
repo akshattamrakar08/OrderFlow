@@ -2,6 +2,7 @@ import { INTEGRATION_PROVIDER } from '@datastore';
 import { ERROR_CODE } from '@utility/errors';
 import Stripe from 'stripe';
 import { PAYMENT_EVENT } from '../enums/payments.enum';
+import { PaymentCustomerMissingError } from '../payment-customer-missing.error';
 import { StripePaymentAdapter } from './stripe.payment-adapter';
 
 const SECRET = 'whsec_test_secret';
@@ -96,6 +97,45 @@ describe('StripePaymentAdapter', () => {
       );
     });
 
+    it('makes a new customer under a new key when the old one is given as replaced', async () => {
+      const create = jest.fn().mockResolvedValue({ id: 'cus_10' });
+      const own = withStripe({ customers: { create } });
+      await own.ensureCustomer(5, 'cus_9');
+      expect(create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ idempotencyKey: 'customer-user-5-after-cus_9' }),
+      );
+    });
+
+    it('reports a customer deleted at Stripe as missing, for every call that uses one', async () => {
+      const gone = new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        code: 'resource_missing',
+        param: 'customer',
+        message: 'No such customer: cus_1',
+      });
+      const own = withStripe({
+        paymentIntents: { create: jest.fn().mockRejectedValue(gone) },
+        customers: { listPaymentMethods: jest.fn().mockRejectedValue(gone) },
+        customerSessions: { create: jest.fn().mockRejectedValue(gone) },
+      });
+      await expect(own.listMethods('cus_1')).rejects.toBeInstanceOf(PaymentCustomerMissingError);
+      await expect(own.createCustomerSession('cus_1')).rejects.toBeInstanceOf(
+        PaymentCustomerMissingError,
+      );
+      await expect(
+        own.createPayment({
+          amount: 1,
+          currency: 'inr',
+          paymentId: 1,
+          orderId: 1,
+          description: 'x',
+          idempotencyKey: 'k',
+          customerRef: 'cus_1',
+        }),
+      ).rejects.toBeInstanceOf(PaymentCustomerMissingError);
+    });
+
     it('lets the form save a new card but not show saved ones twice', async () => {
       const create = jest.fn().mockResolvedValue({ client_secret: 'cuss_x' });
       const own = withStripe({ customerSessions: { create } });
@@ -105,7 +145,11 @@ describe('StripePaymentAdapter', () => {
           components: {
             payment_element: {
               enabled: true,
-              features: { payment_method_save: 'enabled', payment_method_redisplay: 'disabled' },
+              features: {
+                payment_method_save: 'enabled',
+                payment_method_save_usage: 'off_session',
+                payment_method_redisplay: 'disabled',
+              },
             },
           },
         }),

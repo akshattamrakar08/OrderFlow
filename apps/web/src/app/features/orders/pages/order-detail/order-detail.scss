@@ -20,3 +20,9 @@ header {
 small {
   display: block;
 }
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}

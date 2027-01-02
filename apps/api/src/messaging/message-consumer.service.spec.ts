@@ -42,9 +42,28 @@ describe('MessageConsumer', () => {
     );
     expect(handler.handle).toHaveBeenCalledWith(
       { id: 5, type: 'X' },
-      { transaction: TRANSACTION, actorId: 77, attempt: 1 },
+      { transaction: TRANSACTION, actorId: 77, attempt: 1, afterCommit: expect.any(Function) },
     );
     expect(broker.size(QUEUE.NOTIFICATION)).toBe(0);
+  });
+
+  it('runs what the handler asked for only after the transaction committed', async () => {
+    const { dao, consumer, handler, send } = setup();
+    const order: string[] = [];
+    dao.processedMessages.add.mockImplementation(() => {
+      order.push('saved');
+      return Promise.resolve(true);
+    });
+    handler.handle.mockImplementation(
+      (_event: unknown, context: { afterCommit(t: () => void): void }) => {
+        context.afterCommit(() => order.push('announced'));
+        order.push('handled');
+        return Promise.resolve();
+      },
+    );
+    await send();
+    await consumer.poll(handler);
+    expect(order).toEqual(['saved', 'handled', 'announced']);
   });
 
   it('acknowledges a repeat without doing the work again', async () => {

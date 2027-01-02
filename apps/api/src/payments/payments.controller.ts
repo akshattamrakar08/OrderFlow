@@ -1,5 +1,4 @@
-import { Body, Controller, Get, MessageEvent, Param, Post, Query, Sse } from '@nestjs/common';
-import { map, Observable } from 'rxjs';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -71,20 +70,5 @@ export class PaymentsController {
     @Param() { orderId }: OrderPaymentParamDto,
   ): Promise<PaymentResponseDto> {
     return this.payments.getForOrder(user.identityId, orderId);
-  }
-
-  @Sse(`${PAYMENT_ROUTE.ORDER}/:orderId/${PAYMENT_ROUTE.EVENTS}`)
-  @ApiOperation({
-    summary: 'Follow the payment of one of your orders as it changes',
-    description:
-      'A stream of `{ "status": ... }` events: the status now, then each change, closing once ' +
-      'the payment is final. The server pushes it when the provider confirms; no polling.',
-  })
-  async events(
-    @CurrentUser() user: SessionUser,
-    @Param() { orderId }: OrderPaymentParamDto,
-  ): Promise<Observable<MessageEvent>> {
-    const statuses = await this.payments.watchStatus(user.identityId, orderId);
-    return statuses.pipe(map((status) => ({ data: { status } })));
   }
 }

@@ -9,7 +9,8 @@ import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { PAYMENT_STATUS } from '../../enums/payment.enum';
 import { StripeClient, StripeElement } from '../../interfaces/stripe.interface';
-import { PaymentStream } from '../../services/payment-stream';
+import { OrderUpdate } from '../../../orders/interfaces/order.interface';
+import { OrderUpdates } from '../../../orders/services/order-updates';
 import { StripeLoader } from '../../services/stripe-loader';
 import { PaymentPage } from './payment';
 
@@ -52,27 +53,29 @@ describe('PaymentPage', () => {
   const getValue = vi.fn();
   const element: StripeElement = { mount: vi.fn(), destroy: vi.fn(), getValue };
   const confirmPayment = vi.fn();
+  const submit = vi.fn();
   const elementsOptions = vi.fn();
   const stripe: StripeClient = {
     elements: (options) => {
       elementsOptions(options);
-      return { create: () => element };
+      return { create: () => element, submit };
     },
     confirmPayment,
   };
-  let status: Subject<PAYMENT_STATUS>;
+  let updates: Subject<OrderUpdate>;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    status = new Subject<PAYMENT_STATUS>();
+    updates = new Subject<OrderUpdate>();
     getValue.mockResolvedValue(typed);
+    submit.mockResolvedValue({});
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: StripeLoader, useValue: { load: () => Promise.resolve(stripe) } },
-        { provide: PaymentStream, useValue: { watch: () => status.asObservable() } },
+        { provide: OrderUpdates, useValue: { watch: () => updates.asObservable() } },
       ],
     });
   });
@@ -94,6 +97,7 @@ describe('PaymentPage', () => {
       });
     };
     const settled = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -109,13 +113,11 @@ describe('PaymentPage', () => {
       await settled();
     };
     const holds = (request: TestRequest) => request.flush({ status: true });
-    const order = async (orderStatus: string) => {
-      await vi.waitFor(() =>
-        http.expectOne('/orders/1').flush({ id: '1', status: orderStatus, items: [] }),
-      );
+    const push = async (orderStatus: string, paymentStatus: string | null) => {
+      updates.next({ orderId: '1', orderStatus, paymentStatus } as OrderUpdate);
       await settled();
     };
-    return { fixture, http, text, root, ready, settled, pressPay, holds, order };
+    return { fixture, http, text, root, ready, settled, pressPay, holds, push };
   }
 
   it('starts the payment in one request and shows the form with the amount, with no countdown', async () => {
@@ -130,19 +132,21 @@ describe('PaymentPage', () => {
     );
   });
 
-  it('holds the stock first, then sends the card, then waits for the server', async () => {
-    const { fixture, text, ready, pressPay, holds, order } = await open();
+  it('holds the stock first, then sends the card, then waits for the server to push the result', async () => {
+    const { text, ready, pressPay, holds, push } = await open();
     await ready();
     confirmPayment.mockResolvedValue({ paymentIntent: { status: 'succeeded' } });
     await pressPay(holds);
     expect(confirmPayment).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Confirming your payment');
-    status.next(PAYMENT_STATUS.PENDING);
-    fixture.detectChanges();
+    await push('PENDING', 'PENDING');
     expect(text()).toContain('Confirming your payment');
-    status.next(PAYMENT_STATUS.SUCCEEDED);
-    await order('CONFIRMED');
+    await push('PENDING', 'SUCCEEDED');
+    expect(text()).toContain('Confirming your payment');
+    await push('CONFIRMED', 'SUCCEEDED');
     expect(text()).toContain('Payment received');
+    expect(text()).toMatch(/Payment\s*Paid/);
+    expect(text()).toMatch(/Order\s*Confirmed/);
   });
 
   it('says the item sold out and sends nothing to Stripe when the hold is refused', async () => {
@@ -154,11 +158,10 @@ describe('PaymentPage', () => {
   });
 
   it('shows how the order ended when the hold says it can no longer be paid', async () => {
-    const { http, text, ready, pressPay, settled } = await open();
+    const { text, ready, pressPay, push } = await open();
     await ready();
     await pressPay((request) => request.flush(...problem(8003, 409)));
-    http.expectOne('/payments/order/1').flush(payment('EXPIRED'));
-    await settled();
+    await push('CANCELLED', 'EXPIRED');
     expect(text()).toContain('The hold on your items ran out');
     expect(confirmPayment).not.toHaveBeenCalled();
   });
@@ -209,41 +212,70 @@ describe('PaymentPage', () => {
   });
 
   it('goes straight to waiting when Stripe sends the customer back after 3D Secure', async () => {
-    const { http, text, order } = await open('succeeded');
+    const { http, text, push } = await open('succeeded');
     http.expectNone({ method: 'POST', url: '/payments' });
     expect(text()).toContain('Confirming your payment');
-    status.next(PAYMENT_STATUS.SUCCEEDED);
-    await order('CONFIRMED');
+    await push('CONFIRMED', 'SUCCEEDED');
     expect(text()).toContain('Payment received');
   });
 
   it('explains that the money goes back when the order was cancelled after the payment', async () => {
-    const { text, ready, pressPay, holds, order } = await open();
+    const { text, ready, pressPay, holds, push } = await open();
     await ready();
     confirmPayment.mockResolvedValue({ paymentIntent: { status: 'succeeded' } });
     await pressPay(holds);
-    status.next(PAYMENT_STATUS.SUCCEEDED);
-    await order('CANCELLED');
+    await push('PENDING', 'SUCCEEDED');
+    await push('CANCELLED', 'SUCCEEDED');
     expect(text()).toContain('We could not complete your order');
     expect(text()).toContain('sent back');
+    expect(text()).toMatch(/Order\s*Cancelled/);
+  });
+
+  it('shows payment and order as two separate results when the server cancels both later', async () => {
+    const { text, ready, pressPay, holds, push } = await open();
+    await ready();
+    confirmPayment.mockResolvedValue({ paymentIntent: { status: 'requires_action' } });
+    await pressPay(holds);
+    expect(text()).toContain('Confirming your payment');
+    await push('CANCELLED', 'EXPIRED');
+    expect(text()).toContain('The hold on your items ran out');
+    expect(text()).toMatch(/Payment\s*Cancelled/);
+    expect(text()).toMatch(/Order\s*Cancelled/);
+  });
+
+  it('tells a failed payment apart from the order that is cancelled because of it', async () => {
+    const { text, ready, pressPay, holds, push } = await open();
+    await ready();
+    confirmPayment.mockResolvedValue({ paymentIntent: { status: 'requires_action' } });
+    await pressPay(holds);
+    await push('PENDING', 'FAILED');
+    expect(text()).toContain('Payment did not go through');
+    expect(text()).toMatch(/Payment\s*Payment failed/);
+    expect(text()).toMatch(/Order\s*Awaiting payment/);
+    await push('CANCELLED', 'FAILED');
+    expect(text()).toMatch(/Payment\s*Payment failed/);
+    expect(text()).toMatch(/Order\s*Cancelled/);
   });
 
   it.each([
-    [PAYMENT_STATUS.EXPIRED, 'The hold on your items ran out'],
-    [PAYMENT_STATUS.FAILED, 'Payment did not go through'],
-    [PAYMENT_STATUS.REFUNDED, 'We could not complete your order'],
-  ])('shows an already %s payment as a final result', async (final, words) => {
-    const { fixture, http, text } = await open();
-    http.expectOne({ method: 'POST', url: '/payments' }).flush(...problem(8003, 409));
-    http.expectOne('/payments/order/1').flush(payment(final));
-    fixture.detectChanges();
-    expect(text()).toContain(words);
-  });
+    ['CANCELLED', 'EXPIRED', 'The hold on your items ran out'],
+    ['CANCELLED', 'FAILED', 'Payment did not go through'],
+    ['CANCELLED', 'REFUNDED', 'We could not complete your order'],
+    ['CONFIRMED', 'SUCCEEDED', 'Payment received'],
+  ])(
+    'shows an order that is already %s with payment %s as its final result',
+    async (order, payment, words) => {
+      const { http, text, push } = await open();
+      http.expectOne({ method: 'POST', url: '/payments' }).flush(...problem(8003, 409));
+      await push(order, payment);
+      expect(text()).toContain(words);
+    },
+  );
 
   it('shows the expired result when starting says the payment window passed', async () => {
-    const { fixture, http, text } = await open();
+    const { http, text, push } = await open();
     http.expectOne({ method: 'POST', url: '/payments' }).flush(...problem(8005, 409));
-    fixture.detectChanges();
+    await push('CANCELLED', 'EXPIRED');
     expect(text()).toContain('The hold on your items ran out');
   });
 });

@@ -54,6 +54,8 @@ export interface HandlerContext {
   actorId: number;
   /** How many times this message has been delivered; 1 the first time. */
   attempt: number;
+  /** Runs once the transaction has committed, for example to tell a waiting browser what changed. */
+  afterCommit(task: () => void): void;
 }
 
 /**

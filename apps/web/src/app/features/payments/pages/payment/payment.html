@@ -94,6 +94,16 @@
         <span class="badge ok"><app-icon name="check" [size]="30" /></span>
         <p class="t-strong">Payment received</p>
         <p class="muted">Thank you. Your order is confirmed.</p>
+        <dl class="outcome">
+          <div>
+            <dt>Payment</dt>
+            <dd>{{ paymentStatus() ? paymentLabel[paymentStatus()!] : '' }}</dd>
+          </div>
+          <div>
+            <dt>Order</dt>
+            <dd>{{ orderStatus() ? orderLabel[orderStatus()!] : '' }}</dd>
+          </div>
+        </dl>
         <a appButton [routerLink]="['/orders', id()]">View order</a>
       </div>
     }
@@ -103,9 +113,19 @@
         <span class="badge"><app-icon name="triangle-alert" [size]="30" /></span>
         <p class="t-strong">The hold on your items ran out</p>
         <p class="muted">
-          The payment took too long, so your items were let go and the order was cancelled. Nothing
-          was charged.
+          The payment took too long, so it was cancelled, your items were let go and the order was
+          cancelled. Nothing was charged.
         </p>
+        <dl class="outcome">
+          <div>
+            <dt>Payment</dt>
+            <dd>{{ paymentStatus() ? paymentLabel[paymentStatus()!] : '' }}</dd>
+          </div>
+          <div>
+            <dt>Order</dt>
+            <dd>{{ orderStatus() ? orderLabel[orderStatus()!] : '' }}</dd>
+          </div>
+        </dl>
         <a appButton routerLink="/orders/new">Place a new order</a>
       </div>
     }
@@ -127,6 +147,16 @@
           Your items were no longer available when the payment arrived. Your money is being sent
           back to your card.
         </p>
+        <dl class="outcome">
+          <div>
+            <dt>Payment</dt>
+            <dd>{{ paymentStatus() ? paymentLabel[paymentStatus()!] : '' }}</dd>
+          </div>
+          <div>
+            <dt>Order</dt>
+            <dd>{{ orderStatus() ? orderLabel[orderStatus()!] : '' }}</dd>
+          </div>
+        </dl>
         <a appButton routerLink="/orders/new">Place a new order</a>
       </div>
     }
@@ -136,8 +166,18 @@
         <span class="badge"><app-icon name="triangle-alert" [size]="30" /></span>
         <p class="t-strong">Payment did not go through</p>
         <p class="muted">
-          Nothing was charged and the order was cancelled. You can try again with a new order.
+          The card was not charged, so the order was cancelled. You can try again with a new order.
         </p>
+        <dl class="outcome">
+          <div>
+            <dt>Payment</dt>
+            <dd>{{ paymentStatus() ? paymentLabel[paymentStatus()!] : '' }}</dd>
+          </div>
+          <div>
+            <dt>Order</dt>
+            <dd>{{ orderStatus() ? orderLabel[orderStatus()!] : '' }}</dd>
+          </div>
+        </dl>
         <a appButton routerLink="/orders/new">Place a new order</a>
       </div>
     }

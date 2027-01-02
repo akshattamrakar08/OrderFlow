@@ -22,6 +22,8 @@ export interface StripeElement {
 
 export interface StripeElements {
   create(type: string, options?: Record<string, unknown>): StripeElement;
+  /** Checks every field of the form and shows what is missing, before anything is held or sent. */
+  submit(): Promise<{ error?: { message?: string } }>;
 }
 
 export interface StripeConfirmResult {

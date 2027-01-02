@@ -9,12 +9,12 @@ import { PAYMENT_ADAPTER } from './enums/payments.enum';
 import { PaymentMessageHandler } from './payment-message.handler';
 import { createPaymentAdapter } from './payment-adapter.factory';
 import { PaymentWebhooksController } from './payment-webhooks.controller';
-import { PaymentStatusFeed } from './payment-status-feed.service';
+import { RealtimeModule } from '../realtime/realtime.module';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 
 @Module({
-  imports: [ConfigModule, DatastoreModule, MessagingModule],
+  imports: [ConfigModule, DatastoreModule, MessagingModule, RealtimeModule],
   controllers: [PaymentsController, PaymentWebhooksController],
   providers: [
     {
@@ -23,7 +23,6 @@ import { PaymentsService } from './payments.service';
       useFactory: (config: AppConfig) => createPaymentAdapter(config.payments),
     },
     SystemActorService,
-    PaymentStatusFeed,
     PaymentsService,
     PaymentMessageHandler,
   ],

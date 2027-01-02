@@ -21,12 +21,13 @@ import { Button } from '@shared/ui/button/button';
 import { Counter } from '@shared/ui/counter/counter';
 import { Icon } from '@shared/ui/icon/icon';
 import { Skeleton } from '@shared/ui/skeleton/skeleton';
+import { ORDER_STATUS_LABEL } from '../../../orders/constants/order-status.constant';
 import { ORDER_STATUS } from '../../../orders/enums/order.enum';
-import { OrdersApi } from '../../../orders/services/orders.api';
+import { OrderUpdate } from '../../../orders/interfaces/order.interface';
+import { OrderUpdates } from '../../../orders/services/order-updates';
 import {
   CARD_BRAND_LABEL,
-  ORDER_CHECK_EVERY_MS,
-  ORDER_CHECK_TRIES,
+  PAYMENT_STATUS_LABEL,
   SLOW_AFTER_MS,
 } from '../../constants/payment.constant';
 import {
@@ -42,7 +43,6 @@ import {
   StripeElements,
   StripeNamedAddress,
 } from '../../interfaces/stripe.interface';
-import { PaymentStream } from '../../services/payment-stream';
 import { PaymentsApi } from '../../services/payments.api';
 import { StripeLoader } from '../../services/stripe-loader';
 
@@ -53,7 +53,7 @@ const NEW_CARD = 'new';
  * asks the server to hold the stock (and learns at once if it is gone, before any money moves),
  * then sends the card to Stripe, whose own form means card numbers never reach us. What decides the
  * outcome is the server's record, set by the provider's webhook and the order workflow, so after
- * confirming this screen waits for the server to say the payment and then the order are settled.
+ * confirming this screen waits for the server to push the payment and then the order settling.
  * That also covers a browser that was closed or lost its connection.
  */
 @Component({
@@ -65,8 +65,7 @@ const NEW_CARD = 'new';
 })
 export class PaymentPage implements OnInit {
   private readonly api = inject(PaymentsApi);
-  private readonly orders = inject(OrdersApi);
-  private readonly stream = inject(PaymentStream);
+  private readonly updates = inject(OrderUpdates);
   private readonly stripeLoader = inject(StripeLoader);
   private readonly haptics = inject(Haptics);
   private readonly document = inject(DOCUMENT);
@@ -84,6 +83,11 @@ export class PaymentPage implements OnInit {
   protected readonly slow = signal(false);
   protected readonly money = formatMoney;
   protected readonly brandLabel = CARD_BRAND_LABEL;
+  /** What the server says about the payment and about the order: two separate facts, shown apart. */
+  protected readonly paymentStatus = signal<PAYMENT_STATUS | null>(null);
+  protected readonly orderStatus = signal<ORDER_STATUS | null>(null);
+  protected readonly paymentLabel = PAYMENT_STATUS_LABEL;
+  protected readonly orderLabel = ORDER_STATUS_LABEL;
   protected readonly methods = signal<SavedMethod[]>([]);
   /** The id of the saved card chosen, or `NEW_CARD` for the card form. */
   protected readonly choice = signal(NEW_CARD);
@@ -98,12 +102,10 @@ export class PaymentPage implements OnInit {
   private cardElement?: StripeElement;
   private watching?: Subscription;
   private slowTimer?: ReturnType<typeof setTimeout>;
-  private orderTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.slowTimer);
-      clearTimeout(this.orderTimer);
       this.watching?.unsubscribe();
       this.unmount();
     });
@@ -131,6 +133,7 @@ export class PaymentPage implements OnInit {
       this.error.set('Enter your name and address to pay with a saved card.');
       return;
     }
+    if (!saved && !(await this.formIsComplete())) return;
     if (!(await this.holdStock())) return;
     const returnUrl = `${this.document.location.origin}/orders/${this.id()}/pay`;
     const result = await this.stripe.confirmPayment(
@@ -181,8 +184,6 @@ export class PaymentPage implements OnInit {
       error: (error: unknown) => {
         switch (apiErrorOf(error)?.code) {
           case API_ERROR_CODE.PAYMENT_EXPIRED:
-            this.view.set(PAYMENT_VIEW.EXPIRED);
-            break;
           case API_ERROR_CODE.PAYMENT_ORDER_NOT_PAYABLE:
             this.showHowItEnded();
             break;
@@ -194,14 +195,7 @@ export class PaymentPage implements OnInit {
   }
 
   private showHowItEnded(): void {
-    this.api.getForOrder(this.id()).subscribe({
-      next: (payment) => {
-        this.payment.set(payment);
-        if (payment.status === PAYMENT_STATUS.PENDING) this.confirming();
-        else this.settle(payment.status);
-      },
-      error: (error: unknown) => this.fail(error),
-    });
+    this.confirming();
   }
 
   private async open(started: StartedPayment): Promise<void> {
@@ -257,6 +251,20 @@ export class PaymentPage implements OnInit {
     }
   }
 
+  /**
+   * The form is checked before any stock is held, so the hold does not run out while the customer
+   * is still fixing a field.
+   */
+  private async formIsComplete(): Promise<boolean> {
+    const checked = await this.elements?.submit();
+    if (checked?.error) {
+      this.paying.set(false);
+      this.error.set(checked.error.message ?? 'Check your card and address details.');
+      return false;
+    }
+    return true;
+  }
+
   /** The name and address typed into Stripe's address field, or nothing if it is not complete. */
   private async addressDetails(): Promise<StripeNamedAddress | undefined> {
     const answer = await this.addressElement?.getValue?.();
@@ -291,68 +299,61 @@ export class PaymentPage implements OnInit {
     this.cardElement = undefined;
   }
 
-  /** Card sent: the provider's webhook settles it and the server pushes the result here. */
+  /**
+   * Card sent, or the order was already settled: the server tells this page the status of the
+   * payment and of the order each time either changes, over its live connection. They are two
+   * separate facts: a payment can fail and the order is cancelled a moment later, and the page shows
+   * both. This covers a browser that was closed and comes back, because the first message is the
+   * state as it is now.
+   */
   private confirming(): void {
     this.unmount();
     this.view.set(PAYMENT_VIEW.CONFIRMING);
     this.slowTimer = setTimeout(() => this.slow.set(true), SLOW_AFTER_MS);
     this.watching?.unsubscribe();
-    this.watching = this.stream.watch(this.id()).subscribe((status) => {
-      if (status !== PAYMENT_STATUS.PENDING) this.settle(status);
+    this.watching = this.updates.watch(this.id()).subscribe({
+      next: (update) => this.onUpdate(update),
+      error: (error: unknown) => this.fail(error),
     });
   }
 
-  private settle(status: PAYMENT_STATUS): void {
-    this.paying.set(false);
-    this.unmount();
-    switch (status) {
-      case PAYMENT_STATUS.SUCCEEDED:
-        this.view.set(PAYMENT_VIEW.CONFIRMING);
-        this.checkOrder(ORDER_CHECK_TRIES);
-        return;
+  private onUpdate(update: OrderUpdate): void {
+    this.paymentStatus.set(update.paymentStatus);
+    this.orderStatus.set(update.orderStatus);
+    const next = this.viewFor(update);
+    if (next !== PAYMENT_VIEW.CONFIRMING && next !== this.view()) {
+      clearTimeout(this.slowTimer);
+      this.paying.set(false);
+      this.unmount();
+      if (next === PAYMENT_VIEW.PAID) this.haptics.success();
+      else this.haptics.warning();
+    }
+    this.view.set(next);
+    const settled =
+      update.orderStatus !== ORDER_STATUS.PENDING &&
+      update.paymentStatus !== PAYMENT_STATUS.PENDING;
+    if (settled) this.watching?.unsubscribe();
+  }
+
+  private viewFor({ orderStatus, paymentStatus }: OrderUpdate): PAYMENT_VIEW {
+    if (orderStatus === ORDER_STATUS.CONFIRMED) return PAYMENT_VIEW.PAID;
+    switch (paymentStatus) {
+      case PAYMENT_STATUS.FAILED:
+        return PAYMENT_VIEW.FAILED;
       case PAYMENT_STATUS.EXPIRED:
-        this.view.set(PAYMENT_VIEW.EXPIRED);
-        break;
+        return PAYMENT_VIEW.EXPIRED;
       case PAYMENT_STATUS.REFUND_PENDING:
       case PAYMENT_STATUS.REFUNDED:
-        this.view.set(PAYMENT_VIEW.NOT_COMPLETED);
-        break;
+        return PAYMENT_VIEW.NOT_COMPLETED;
+      case PAYMENT_STATUS.SUCCEEDED:
+        return orderStatus === ORDER_STATUS.CANCELLED
+          ? PAYMENT_VIEW.NOT_COMPLETED
+          : PAYMENT_VIEW.CONFIRMING;
       default:
-        this.haptics.warning();
-        this.view.set(PAYMENT_VIEW.FAILED);
+        return orderStatus === ORDER_STATUS.CANCELLED
+          ? PAYMENT_VIEW.EXPIRED
+          : PAYMENT_VIEW.CONFIRMING;
     }
-    clearTimeout(this.slowTimer);
-  }
-
-  /**
-   * The money arrived, but the order is confirmed a moment later by the server's workflow, and is
-   * cancelled (and the money sent back) if the items could not be kept. Ask until it says which.
-   */
-  private checkOrder(triesLeft: number): void {
-    this.orders.get(this.id()).subscribe({
-      next: (order) => {
-        if (order.status === ORDER_STATUS.CONFIRMED) {
-          clearTimeout(this.slowTimer);
-          this.haptics.success();
-          this.view.set(PAYMENT_VIEW.PAID);
-        } else if (order.status === ORDER_STATUS.CANCELLED) {
-          clearTimeout(this.slowTimer);
-          this.haptics.warning();
-          this.view.set(PAYMENT_VIEW.NOT_COMPLETED);
-        } else {
-          this.checkLater(triesLeft);
-        }
-      },
-      error: () => this.checkLater(triesLeft),
-    });
-  }
-
-  private checkLater(triesLeft: number): void {
-    if (triesLeft <= 1) {
-      this.slow.set(true);
-      return;
-    }
-    this.orderTimer = setTimeout(() => this.checkOrder(triesLeft - 1), ORDER_CHECK_EVERY_MS);
   }
 
   private fail(error: unknown): void {

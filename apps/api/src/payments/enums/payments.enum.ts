@@ -4,7 +4,6 @@ export enum PAYMENT_ROUTE {
   BASE = 'payments',
   ORDER = 'order',
   METHODS = 'methods',
-  EVENTS = 'events',
   WEBHOOKS = 'webhooks',
   STRIPE_WEBHOOK = 'stripe',
 }

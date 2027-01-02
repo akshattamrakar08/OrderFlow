@@ -101,6 +101,16 @@ export class MessageConsumer implements OnApplicationBootstrap, OnApplicationShu
     }
   }
 
+  private runAfterCommit(tasks: Array<() => void>): void {
+    for (const task of tasks) {
+      try {
+        task();
+      } catch (error) {
+        this.logger.warn(`An after-commit task failed: ${describe(error)}`);
+      }
+    }
+  }
+
   private async handle(handler: MessageHandler, message: ReceivedMessage): Promise<boolean> {
     try {
       const { eventId } = JSON.parse(message.body) as EventMessage;
@@ -111,16 +121,23 @@ export class MessageConsumer implements OnApplicationBootstrap, OnApplicationShu
         return false;
       }
       const actorId = await this.actors.getActorId(handler.component);
+      const afterCommit: Array<() => void> = [];
       const first = await this.database.runInTransaction(async (transaction) => {
         const added = await this.database.dao.processedMessages.add(
           { consumer: handler.consumer, eventId, createdBy: actorId, updatedBy: actorId },
           transaction,
         );
         if (added) {
-          await handler.handle(event, { transaction, actorId, attempt: message.receiveCount });
+          await handler.handle(event, {
+            transaction,
+            actorId,
+            attempt: message.receiveCount,
+            afterCommit: (task) => afterCommit.push(task),
+          });
         }
         return added;
       });
+      this.runAfterCommit(afterCommit);
       await this.broker.ack(handler.queue, message.receipt);
       return first;
     } catch (error) {

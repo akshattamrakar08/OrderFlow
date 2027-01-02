@@ -74,3 +74,27 @@
     outline-offset: 2px;
   }
 }
+
+.outcome {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+  width: 100%;
+  margin: var(--s-2) 0 0;
+
+  div {
+    padding: var(--s-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  dt {
+    color: var(--muted);
+    font-size: var(--fs-1);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}

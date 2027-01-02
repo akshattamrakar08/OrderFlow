@@ -1,5 +1,5 @@
+import { PaymentCustomerMissingError } from './payment-customer-missing.error';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { concat, finalize, Observable, of, ReplaySubject, takeWhile } from 'rxjs';
 import type { DatabaseConnection, PaymentRow, Transaction } from '@datastore';
 import {
   DatabaseError,
@@ -33,7 +33,7 @@ import {
   type PaymentOutcome,
 } from './enums/payments.enum';
 import type { PaymentAdapter } from './interfaces/payment-adapter.interface';
-import { PaymentStatusFeed } from './payment-status-feed.service';
+import { OrderUpdatesFeed } from '../realtime/order-updates.feed';
 
 const PAYMENT_DESCRIPTION_PREFIX = 'OrderFlow order ';
 
@@ -46,7 +46,7 @@ export class PaymentsService {
     @Inject(CONFIG_TOKEN.APP_CONFIG) private readonly config: AppConfig,
     @Inject(PAYMENT_ADAPTER) private readonly adapter: PaymentAdapter,
     private readonly actors: SystemActorService,
-    private readonly feed: PaymentStatusFeed,
+    private readonly feed: OrderUpdatesFeed,
   ) {}
 
   /**
@@ -121,8 +121,19 @@ export class PaymentsService {
     if (!customer) {
       return { items: [] };
     }
-    const items = await this.providerCall(() => this.adapter.listMethods(customer.providerRef));
-    return { items };
+    try {
+      const items = await this.providerCall(
+        () => this.adapter.listMethods(customer.providerRef),
+        true,
+      );
+      return { items };
+    } catch (error) {
+      if (!(error instanceof PaymentCustomerMissingError)) {
+        throw error;
+      }
+      await this.forgetCustomer(actorId);
+      return { items: [] };
+    }
   }
 
   async list(
@@ -166,30 +177,7 @@ export class PaymentsService {
     }
     const actorId = await this.actors.getActorId(SYSTEM_COMPONENT.PAYMENT_WORKER);
     await this.settle(payment, PAYMENT_OUTCOMES[event.type], actorId);
-    await this.announce(payment.id);
-  }
-
-  /**
-   * The status of an order's payment now and every time it changes, ending once it is final.
-   * Listening starts before the current status is read, so a change in between is not lost.
-   */
-  async watchStatus(actorId: number, orderId: number): Promise<Observable<PAYMENT_STATUS>> {
-    await this.ownedOrder(actorId, orderId);
-    const missed = new ReplaySubject<PAYMENT_STATUS>();
-    const listening = this.feed.watch(orderId).subscribe(missed);
-    try {
-      const payment = await this.database.dao.payments.getByOrderId(orderId);
-      if (!payment) {
-        throw new DomainError(ERROR_CODE.PAYMENT_NOT_FOUND, 'Payment not found');
-      }
-      return concat(of(payment.status), missed).pipe(
-        takeWhile((status) => status === PAYMENT_STATUS.PENDING, true),
-        finalize(() => listening.unsubscribe()),
-      );
-    } catch (error) {
-      listening.unsubscribe();
-      throw error;
-    }
+    this.feed.publish(payment.orderId);
   }
 
   /** Moves the payment if it is in a state the outcome may follow, and writes the event in the same transaction. */
@@ -261,22 +249,51 @@ export class PaymentsService {
     );
   }
 
-  private async announce(paymentId: number): Promise<void> {
-    const current = await this.database.dao.payments.getById(paymentId);
-    if (current) {
-      this.feed.publish(current.orderId, current.status);
+  /**
+   * Runs a call that needs the user's customer at the provider. If the provider no longer has
+   * that customer (deleted there), the stored link is dropped, a new customer is made and the
+   * call runs once more, so the user is simply onboarded again.
+   */
+  private async withCustomer<T>(
+    userIdentityId: number,
+    call: (customerRef: string, replaced: boolean) => Promise<T>,
+  ): Promise<T> {
+    const customerRef = await this.customerRef(userIdentityId);
+    try {
+      return await this.providerCall(() => call(customerRef, false), true);
+    } catch (error) {
+      if (!(error instanceof PaymentCustomerMissingError)) {
+        throw error;
+      }
+      this.logger.warn(
+        `Customer of user ${userIdentityId} is gone at the provider; onboarding again`,
+      );
+      await this.forgetCustomer(userIdentityId);
+      const fresh = await this.customerRef(userIdentityId, customerRef);
+      return this.providerCall(() => call(fresh, true));
+    }
+  }
+
+  private async forgetCustomer(userIdentityId: number): Promise<void> {
+    const { integrationUserMappings } = this.database.dao;
+    const integration = await this.integration();
+    const known = await integrationUserMappings.getByUser(userIdentityId, integration.id);
+    if (known) {
+      await integrationUserMappings.delete(known.id, userIdentityId);
     }
   }
 
   /** The user's customer at the provider, made the first time it is needed. */
-  private async customerRef(userIdentityId: number): Promise<string> {
+  private async customerRef(userIdentityId: number, replacing?: string): Promise<string> {
     const { integrationUserMappings } = this.database.dao;
     const integration = await this.integration();
     const known = await integrationUserMappings.getByUser(userIdentityId, integration.id);
     if (known) {
       return known.providerRef;
     }
-    const providerRef = await this.providerCall(() => this.adapter.ensureCustomer(userIdentityId));
+    const providerRef = await this.providerCall(() =>
+      this.adapter.ensureCustomer(userIdentityId, replacing),
+    );
     try {
       await integrationUserMappings.add({
         userIdentityId,
@@ -318,8 +335,10 @@ export class PaymentsService {
   /** The same payment again: what it is now, with the secret while it can still be paid. */
   private async resume(payment: PaymentRow, actorId: number): Promise<StartPaymentResponseDto> {
     if (payment.status !== PAYMENT_STATUS.PENDING) {
+      const order = await this.database.dao.orders.getById(payment.orderId);
+      const orderOpen = order?.status === ORDER_STATUS.PENDING;
       throw new DomainError(
-        payment.status === PAYMENT_STATUS.EXPIRED
+        payment.status === PAYMENT_STATUS.EXPIRED && orderOpen
           ? ERROR_CODE.PAYMENT_EXPIRED
           : ERROR_CODE.PAYMENT_ORDER_NOT_PAYABLE,
         `Payment is ${payment.status}`,
@@ -360,15 +379,16 @@ export class PaymentsService {
     providerCurrency: string,
     actorId: number,
   ): Promise<StartPaymentResponseDto> {
-    const customerRef = await this.customerRef(actorId);
-    const created = await this.providerCall(() =>
+    const created = await this.withCustomer(actorId, (customerRef, replaced) =>
       this.adapter.createPayment({
         amount: payment.amount,
         currency: providerCurrency,
         paymentId: payment.id,
         orderId: payment.orderId,
         description: `${PAYMENT_DESCRIPTION_PREFIX}${payment.orderId}`,
-        idempotencyKey: payment.idempotencyKey,
+        idempotencyKey: replaced
+          ? `${payment.idempotencyKey}-${customerRef}`
+          : payment.idempotencyKey,
         customerRef,
       }),
     );
@@ -380,11 +400,15 @@ export class PaymentsService {
     );
   }
 
-  private async providerCall<T>(call: () => Promise<T>): Promise<T> {
+  /** `keepMissingCustomer` lets the one caller that can repair a gone customer see that error. */
+  private async providerCall<T>(call: () => Promise<T>, keepMissingCustomer = false): Promise<T> {
     try {
       return await call();
     } catch (error) {
       if (error instanceof DomainError) {
+        throw error;
+      }
+      if (keepMissingCustomer && error instanceof PaymentCustomerMissingError) {
         throw error;
       }
       this.logger.error(`Payment provider call failed: ${(error as Error).message}`);
@@ -399,8 +423,8 @@ export class PaymentsService {
   ): Promise<StartPaymentResponseDto> {
     const response = await this.describe(payment, new StartPaymentResponseDto());
     response.clientSecret = clientSecret;
-    response.customerSessionSecret = await this.providerCall(async () =>
-      this.adapter.createCustomerSession(await this.customerRef(actorId)),
+    response.customerSessionSecret = await this.withCustomer(actorId, (customerRef) =>
+      this.adapter.createCustomerSession(customerRef),
     );
     response.publishableKey = this.config.payments.secrets[ENV_VAR.STRIPE_PUBLISHABLE_KEY] ?? '';
     return response;

@@ -30,9 +30,15 @@ function setup(options: { order?: object | null; workflow?: object | null } = {}
   };
   const reservations = { reserve: jest.fn().mockResolvedValue(undefined) };
   const config = { workflow: { stockHoldSeconds: 60 } };
-  const service = new WorkflowService(database as never, config as never, reservations as never);
+  const updates = { publish: jest.fn() };
+  const service = new WorkflowService(
+    database as never,
+    config as never,
+    reservations as never,
+    updates as never,
+  );
   const emitted = () => outboxEvents.add.mock.calls.map(([row]) => row.type);
-  return { service, workflows, orders, reservations, emitted, outboxEvents };
+  return { service, workflows, orders, reservations, emitted, outboxEvents, updates };
 }
 
 describe('WorkflowService.attemptPayment', () => {
@@ -66,13 +72,14 @@ describe('WorkflowService.attemptPayment', () => {
   });
 
   it('cancels the order and throws 409 when the stock is gone', async () => {
-    const { service, reservations, workflows, orders, outboxEvents } = setup();
+    const { service, reservations, workflows, orders, outboxEvents, updates } = setup();
     reservations.reserve.mockRejectedValue(
       new DomainError(ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK, 'short'),
     );
     await expect(service.attemptPayment(77, 5)).rejects.toMatchObject({
       code: ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK,
     });
+    expect(updates.publish).toHaveBeenCalledWith(5);
     expect(workflows.update).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ to: ORDER_PAYMENT_STATE.CANCELLED, completed: true }),
