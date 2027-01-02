@@ -1,6 +1,6 @@
 resource "aws_cognito_user_pool" "customers" {
   name                = "orderflow-customers"
-  username_attributes = ["email", "phone_number"]
+  username_attributes = ["email"]
 
   username_configuration {
     case_sensitive = false

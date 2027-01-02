@@ -1,5 +1,5 @@
 import type { IDENTITY_GROUP } from '../enums/auth.enum';
-import type { SignUpInput, TokenSet } from '../interfaces/auth.interface';
+import type { CreateUserInput, TokenSet } from '../interfaces/auth.interface';
 
 /**
  * Everything the API needs from an identity provider, and nothing Cognito-specific. Services
@@ -7,9 +7,12 @@ import type { SignUpInput, TokenSet } from '../interfaces/auth.interface';
  * provider can replace Cognito without touching a service.
  */
 export abstract class IdentityProvider {
-  abstract signUp(input: SignUpInput): Promise<{ subject: string }>;
-  abstract confirmSignUp(username: string, code: string): Promise<void>;
-  abstract adminConfirmSignUp(username: string): Promise<void>;
+  /** Creates a user who can sign in, without the provider sending any email or message. */
+  abstract createUser(input: CreateUserInput): Promise<{ subject: string }>;
+  /** A disabled user cannot sign in. Users wait in this state until they confirm their email. */
+  abstract disableUser(username: string): Promise<void>;
+  /** Lets the user sign in and marks their email verified. */
+  abstract enableUser(username: string): Promise<void>;
   abstract addToGroup(username: string, group: IDENTITY_GROUP): Promise<void>;
   abstract signIn(username: string, password: string): Promise<TokenSet>;
   abstract refresh(refreshToken: string): Promise<TokenSet>;

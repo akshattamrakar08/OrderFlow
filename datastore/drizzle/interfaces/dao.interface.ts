@@ -11,6 +11,8 @@ import type {
   OUTBOX_EVENT_TYPE,
   PAYMENT_STATUS,
   SYSTEM_COMPONENT,
+  VERIFICATION_PURPOSE,
+  VERIFICATION_RESOURCE_TYPE,
 } from '../../enums/database.enum';
 import type {
   AddressAssociationRow,
@@ -33,6 +35,8 @@ import type {
   NewOutboxEventLogRow,
   NotificationTemplateRow,
   NewOutboxEventRow,
+  NewVerificationChallengeRow,
+  VerificationChallengeRow,
   OutboxEventLogRow,
   OutboxEventRow,
   NewUserIdentityAssociationRow,
@@ -292,8 +296,16 @@ export interface OutboxEventsDao {
     maxAttempts: number,
     transaction?: Transaction,
   ): Promise<OutboxEventRow[]>;
-  /** Marks the event handled; false if another instance already did. */
-  markPublished(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
+  /**
+   * Marks the event handled; false if another instance already did. `redact` names payload keys
+   * (a one-time code) that are removed in the same update, so they do not outlive their use.
+   */
+  markPublished(
+    id: number,
+    actorId: number,
+    redact?: readonly string[],
+    transaction?: Transaction,
+  ): Promise<boolean>;
   recordFailure(id: number, actorId: number, transaction?: Transaction): Promise<void>;
 }
 
@@ -318,6 +330,29 @@ export interface OutboxEventLogsDao {
   add(row: NewOutboxEventLogRow, transaction?: Transaction): Promise<void>;
   /** Every try for one event, oldest first: what happened to it. */
   getByEvent(outboxEventId: number, transaction?: Transaction): Promise<OutboxEventLogRow[]>;
+}
+
+export interface VerificationChallengesDao {
+  add(
+    row: NewVerificationChallengeRow,
+    transaction?: Transaction,
+  ): Promise<VerificationChallengeRow>;
+  /** The newest challenge for this resource and purpose, whatever its state. */
+  getLatest(
+    resourceType: VERIFICATION_RESOURCE_TYPE,
+    resourceId: number,
+    purpose: VERIFICATION_PURPOSE,
+    transaction?: Transaction,
+  ): Promise<VerificationChallengeRow | undefined>;
+  /** Changes a challenge that is still PENDING; false if it is not (already used, locked, replaced). */
+  update(
+    id: number,
+    changes: Changes<NewVerificationChallengeRow>,
+    actorId: number,
+    transaction?: Transaction,
+  ): Promise<boolean>;
+  /** Counts one wrong guess and returns how many there are now; the count cannot be lost to a race. */
+  updateAttempts(id: number, actorId: number, transaction?: Transaction): Promise<number>;
 }
 
 export interface IntegrationsDao {
@@ -364,6 +399,7 @@ export interface DataAccess {
   readonly orderItems: OrderItemsDao;
   readonly outboxEvents: OutboxEventsDao;
   readonly outboxEventLogs: OutboxEventLogsDao;
+  readonly verificationChallenges: VerificationChallengesDao;
   readonly notificationTemplates: NotificationTemplatesDao;
   readonly integrations: IntegrationsDao;
   readonly currencies: CurrenciesDao;

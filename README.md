@@ -6,20 +6,20 @@ Stack: NestJS 12, TypeScript 6, MySQL 8, Drizzle ORM, Liquibase, SQS, Valkey, Te
 
 ## Status
 
-| Piece                                                                                                                | State         |
-| -------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `apps/api` with `/health` and `/health/ready` (checks MySQL and Valkey)                                              | Working       |
-| MySQL schema (13 tables: identities, system users, customers, addresses, Liquibase) and Drizzle schema               | Working       |
-| Terraform for MySQL, Valkey, SQS + DLQs on Floci                                                                     | Working       |
-| DAOs for identities, customers, addresses and system users                                                           | Working       |
-| Customer addresses API (`/customers/me/addresses`: add, list, get, update, delete)                                   | Working       |
-| Inventory API (`/inventory`: add, list, details, update, remove) and its pages in the web app                        | Working       |
-| Web app (Angular, mobile first; `apps/web`): register, sign in, profile, addresses                                   | Working       |
-| Outbox publisher with order and payment emails (Gmail, EJS templates)                                                | Working       |
-| Inventory and payment workers                                                                                        | Not built yet |
-| Orders API (`POST /orders`, `GET /orders/:id`), saved as `PENDING` with an outbox event                              | Working       |
-| OpenTelemetry, Prometheus, Grafana, CI, tests                                                                        | Working       |
-| Customer lifecycle: register, confirm, login, refresh, logout, get, update, delete (Cognito, cookie sessions, HTTPS) | Working       |
+| Piece                                                                                                                                                 | State         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `apps/api` with `/health` and `/health/ready` (checks MySQL and Valkey)                                                                               | Working       |
+| MySQL schema (13 tables: identities, system users, customers, addresses, Liquibase) and Drizzle schema                                                | Working       |
+| Terraform for MySQL, Valkey, SQS + DLQs on Floci                                                                                                      | Working       |
+| DAOs for identities, customers, addresses and system users                                                                                            | Working       |
+| Customer addresses API (`/customers/me/addresses`: add, list, get, update, delete)                                                                    | Working       |
+| Inventory API (`/inventory`: add, list, details, update, remove) and its pages in the web app                                                         | Working       |
+| Web app (Angular, mobile first; `apps/web`): register, sign in, profile, addresses                                                                    | Working       |
+| Outbox publisher with order and payment emails (Gmail, EJS templates)                                                                                 | Working       |
+| Inventory and payment workers                                                                                                                         | Not built yet |
+| Orders API (`POST /orders`, `GET /orders/:id`), saved as `PENDING` with an outbox event                                                               | Working       |
+| OpenTelemetry, Prometheus, Grafana, CI, tests                                                                                                         | Working       |
+| Customer lifecycle: register, emailed one-time code to confirm, resend, login, refresh, logout, get, update, delete (Cognito, cookie sessions, HTTPS) | Working       |
 
 ## Project structure
 

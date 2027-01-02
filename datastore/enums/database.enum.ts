@@ -26,6 +26,33 @@ export enum OUTBOX_EVENT_TYPE {
   PAYMENT_REFUNDED = 'PAYMENT_REFUNDED',
   ORDER_CONFIRMED = 'ORDER_CONFIRMED',
   ORDER_CANCELLED = 'ORDER_CANCELLED',
+  USER_REGISTERED = 'USER_REGISTERED',
+  USER_VERIFICATION_REQUESTED = 'USER_VERIFICATION_REQUESTED',
+  USER_CONFIRMED = 'USER_CONFIRMED',
+}
+
+/** What an outbox event or a verification is about: the kind of thing its `resource_id` points to. */
+export enum RESOURCE_TYPE {
+  ORDER = 'ORDER',
+  USER_IDENTITY = 'USER_IDENTITY',
+}
+
+/** What a code can verify. Only users for now; an order or a payment is a new value here and in the column. */
+export enum VERIFICATION_RESOURCE_TYPE {
+  USER_IDENTITY = 'USER_IDENTITY',
+}
+
+/** Why a code was sent. Each new reason (a password reset, a new email) is a value here and in the column. */
+export enum VERIFICATION_PURPOSE {
+  EMAIL_CONFIRMATION = 'EMAIL_CONFIRMATION',
+}
+
+export enum VERIFICATION_STATUS {
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  EXPIRED = 'EXPIRED',
+  SUPERSEDED = 'SUPERSEDED',
+  LOCKED = 'LOCKED',
 }
 
 /** Why an order was cancelled, carried in the `ORDER_CANCELLED` event so the email can say it. */

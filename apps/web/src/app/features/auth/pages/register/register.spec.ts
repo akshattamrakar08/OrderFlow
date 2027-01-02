@@ -36,16 +36,30 @@ describe('Register', () => {
     http.expectNone('/customers/register');
   });
 
-  it('asks for an email or a phone number', () => {
-    const { element, fill, submit } = render();
+  it('needs an email, even with a phone number', () => {
+    const { fill, submit } = render();
     fill('#fullName', 'Ada Lovelace');
+    fill('#phoneNumber', '+14155550123');
     fill('#password', 'Correct-horse-9');
     submit();
     http.expectNone('/customers/register');
-    expect(element.querySelector('.alert')?.textContent).toContain('email address or a phone');
   });
 
-  it('registers with only the contact details that were filled in, then asks for the code', () => {
+  it('sends the optional phone number along with the email', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const { fill, submit } = render();
+    fill('#fullName', 'Ada Lovelace');
+    fill('#email', 'ada@example.com');
+    fill('#phoneNumber', '+14155550123');
+    fill('#password', 'Correct-horse-9');
+    submit();
+    expect(http.expectOne('/customers/register').request.body).toMatchObject({
+      email: 'ada@example.com',
+      phoneNumber: '+14155550123',
+    });
+  });
+
+  it('registers with the email, then asks for the code', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const { fill, submit } = render();
     fill('#fullName', 'Ada Lovelace');

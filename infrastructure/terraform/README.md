@@ -4,13 +4,13 @@ Creates everything that is AWS-dependent: **MySQL** (RDS), **Valkey** (ElastiCac
 
 ## What gets created
 
-| Resource                                            | Local result                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `aws_db_instance` (MySQL 8.0)                       | `localhost:7001`, database `orderflow`                                                                                                     |
-| `aws_elasticache_cluster` (Valkey)                  | `localhost:6379`                                                                                                                           |
-| `aws_cloudwatch_log_group`                          | `/orderflow/api`, where the ADOT collector writes application logs                                                                         |
-| `aws_cognito_user_pool` + client + `customer` group | Customer sign-in at `localhost:4566`: email or phone number as the username, password flow, 60-minute access tokens, 30-day refresh tokens |
-| `aws_sqs_queue` x3 + 3 DLQs                         | `orderflow-inventory`, `-payment`, `-workflow` and `<name>-dlq`, redrive after 5 receives                                                  |
+| Resource                                            | Local result                                                                                                                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `aws_db_instance` (MySQL 8.0)                       | `localhost:7001`, database `orderflow`                                                                                                                                                           |
+| `aws_elasticache_cluster` (Valkey)                  | `localhost:6379`                                                                                                                                                                                 |
+| `aws_cloudwatch_log_group`                          | `/orderflow/api`, where the ADOT collector writes application logs                                                                                                                               |
+| `aws_cognito_user_pool` + client + `customer` group | Customer sign-in at `localhost:4566`: the email as the username (Cognito sends no messages: the API emails the confirmation code), password flow, 60-minute access tokens, 30-day refresh tokens |
+| `aws_sqs_queue` x3 + 3 DLQs                         | `orderflow-inventory`, `-payment`, `-workflow` and `<name>-dlq`, redrive after 5 receives                                                                                                        |
 
 IAM roles and policies are not defined yet.
 

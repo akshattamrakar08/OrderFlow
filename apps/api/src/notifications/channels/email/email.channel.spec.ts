@@ -1,6 +1,6 @@
 import type { NotificationTemplateRow } from '@datastore';
 import { EVENT_LOG_STATUS, NOTIFICATION_CHANNEL } from '@datastore';
-import { SKIP_REASON } from '../../enums/notifications.enum';
+import { NOTIFICATION_SUBJECT, SKIP_REASON } from '../../enums/notifications.enum';
 import type { Notification } from '../../interfaces/notifications.interface';
 import { EmailChannel } from './email.channel';
 
@@ -8,6 +8,7 @@ const TEMPLATE = { code: 'order-placed' } as NotificationTemplateRow;
 
 function notification(overrides: Partial<Notification['recipient']> = {}): Notification {
   return {
+    subject: NOTIFICATION_SUBJECT.ORDER,
     recipient: {
       userIdentityId: 5,
       name: 'Ada',
@@ -88,5 +89,24 @@ describe('EmailChannel', () => {
   it('lets a failed send fail, so the event is tried again', async () => {
     transport.send.mockRejectedValueOnce(new Error('smtp down'));
     await expect(email.deliver(notification(), TEMPLATE)).rejects.toThrow('smtp down');
+  });
+
+  it('renders an account email with the code and the link to the shop', async () => {
+    const account: Notification = {
+      subject: NOTIFICATION_SUBJECT.ACCOUNT,
+      recipient: notification().recipient,
+      code: '123456',
+      codeMinutes: 10,
+      links: { home: 'http://localhost:4200/' },
+    };
+    await email.deliver(account, TEMPLATE);
+    expect(renderer.render).toHaveBeenCalledWith(TEMPLATE, {
+      brand: 'OrderFlow',
+      name: 'Ada',
+      code: '123456',
+      codeMinutes: 10,
+      shopUrl: 'http://localhost:4200/',
+    });
+    expect(transport.send).toHaveBeenCalledWith(expect.objectContaining({ to: 'ada@example.com' }));
   });
 });

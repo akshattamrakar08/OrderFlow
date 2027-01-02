@@ -95,7 +95,7 @@ export class OutboxPublisher implements OnApplicationBootstrap, OnApplicationShu
       this.logger.error(`Event ${event.id} (${event.type}) failed, will try again`);
       return false;
     }
-    await outboxEvents.markPublished(event.id, actorId);
+    await outboxEvents.markPublished(event.id, actorId, this.notifications.redactionsOf(event));
     return true;
   }
 

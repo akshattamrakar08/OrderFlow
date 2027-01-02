@@ -1,17 +1,20 @@
 import {
   AdminAddUserToGroupCommand,
-  AdminConfirmSignUpCommand,
+  AdminCreateUserCommand,
   AdminDeleteUserCommand,
+  AdminDisableUserCommand,
+  AdminEnableUserCommand,
+  AdminSetUserPasswordCommand,
+  AdminUpdateUserAttributesCommand,
   AuthFlowType,
   CognitoIdentityProviderClient,
-  ConfirmSignUpCommand,
   GlobalSignOutCommand,
   InitiateAuthCommand,
   RevokeTokenCommand,
-  SignUpCommand,
+  MessageActionType,
 } from '@aws-sdk/client-cognito-identity-provider';
 import { IDENTITY_GROUP, IDENTITY_PROVIDER_FAILURE } from '../enums/auth.enum';
-import type { SignUpInput, TokenSet } from '../interfaces/auth.interface';
+import type { CreateUserInput, TokenSet } from '../interfaces/auth.interface';
 import { IdentityProvider } from './identity-provider';
 import { IdentityProviderError } from './identity-provider.error';
 
@@ -32,17 +35,20 @@ const FAILURE_BY_ERROR_NAME: Record<string, IDENTITY_PROVIDER_FAILURE> = {
   NotAuthorizedException: IDENTITY_PROVIDER_FAILURE.INVALID_CREDENTIALS,
   UserNotFoundException: IDENTITY_PROVIDER_FAILURE.INVALID_CREDENTIALS,
   UserNotConfirmedException: IDENTITY_PROVIDER_FAILURE.NOT_CONFIRMED,
-  CodeMismatchException: IDENTITY_PROVIDER_FAILURE.CODE_MISMATCH,
-  ExpiredCodeException: IDENTITY_PROVIDER_FAILURE.CODE_EXPIRED,
   InvalidParameterException: IDENTITY_PROVIDER_FAILURE.INVALID_INPUT,
   LimitExceededException: IDENTITY_PROVIDER_FAILURE.TOO_MANY_REQUESTS,
   TooManyRequestsException: IDENTITY_PROVIDER_FAILURE.TOO_MANY_REQUESTS,
   TooManyFailedAttemptsException: IDENTITY_PROVIDER_FAILURE.TOO_MANY_REQUESTS,
 };
 
+const DISABLED_MESSAGE = /disabled/i;
+
 function toProviderError(error: unknown): IdentityProviderError {
   const { name = '', message } = error as { name?: string; message?: string };
-  const failure = FAILURE_BY_ERROR_NAME[name] ?? IDENTITY_PROVIDER_FAILURE.UNAVAILABLE;
+  const disabled = name === 'NotAuthorizedException' && DISABLED_MESSAGE.test(message ?? '');
+  const failure = disabled
+    ? IDENTITY_PROVIDER_FAILURE.ACCOUNT_DISABLED
+    : (FAILURE_BY_ERROR_NAME[name] ?? IDENTITY_PROVIDER_FAILURE.UNAVAILABLE);
   const detail = failure === IDENTITY_PROVIDER_FAILURE.PASSWORD_REJECTED ? message : undefined;
   return new IdentityProviderError(failure, detail, error);
 }
@@ -70,36 +76,69 @@ export class CognitoIdentityProvider extends IdentityProvider {
     super();
   }
 
-  async signUp(input: SignUpInput): Promise<{ subject: string }> {
+  async createUser(input: CreateUserInput): Promise<{ subject: string }> {
     const attributes = [
-      ...(input.email ? [{ Name: 'email', Value: input.email }] : []),
+      { Name: 'email', Value: input.email },
+      { Name: 'email_verified', Value: 'false' },
       ...(input.phoneNumber ? [{ Name: 'phone_number', Value: input.phoneNumber }] : []),
     ];
-    const command = new SignUpCommand({
-      ClientId: this.options.clientId,
-      Username: input.username,
-      Password: input.password,
-      UserAttributes: attributes,
-    });
-    const result = await guard(() => this.client.send(command));
-    return { subject: result.UserSub as string };
+    const created = await guard(() =>
+      this.client.send(
+        new AdminCreateUserCommand({
+          UserPoolId: this.options.userPoolId,
+          Username: input.username,
+          TemporaryPassword: input.password,
+          MessageAction: MessageActionType.SUPPRESS,
+          UserAttributes: attributes,
+        }),
+      ),
+    );
+    try {
+      await guard(() =>
+        this.client.send(
+          new AdminSetUserPasswordCommand({
+            UserPoolId: this.options.userPoolId,
+            Username: input.username,
+            Password: input.password,
+            Permanent: true,
+          }),
+        ),
+      );
+    } catch (error) {
+      await this.deleteUser(input.username).catch(() => undefined);
+      throw error;
+    }
+    const subject = created.User?.Attributes?.find((attribute) => attribute.Name === 'sub')?.Value;
+    if (!subject) {
+      await this.deleteUser(input.username).catch(() => undefined);
+      throw new IdentityProviderError(IDENTITY_PROVIDER_FAILURE.UNAVAILABLE, 'No user id returned');
+    }
+    return { subject };
   }
 
-  async confirmSignUp(username: string, code: string): Promise<void> {
-    const command = new ConfirmSignUpCommand({
-      ClientId: this.options.clientId,
-      Username: username,
-      ConfirmationCode: code,
-    });
-    await guard(() => this.client.send(command));
-  }
-
-  async adminConfirmSignUp(username: string): Promise<void> {
-    const command = new AdminConfirmSignUpCommand({
+  async disableUser(username: string): Promise<void> {
+    const command = new AdminDisableUserCommand({
       UserPoolId: this.options.userPoolId,
       Username: username,
     });
     await guard(() => this.client.send(command));
+  }
+
+  async enableUser(username: string): Promise<void> {
+    await guard(() =>
+      this.client.send(
+        new AdminUpdateUserAttributesCommand({
+          UserPoolId: this.options.userPoolId,
+          Username: username,
+          UserAttributes: [{ Name: 'email_verified', Value: 'true' }],
+        }),
+      ),
+    );
+    await guard(() =>
+      this.client.send(
+        new AdminEnableUserCommand({ UserPoolId: this.options.userPoolId, Username: username }),
+      ),
+    );
   }
 
   async addToGroup(username: string, group: IDENTITY_GROUP): Promise<void> {

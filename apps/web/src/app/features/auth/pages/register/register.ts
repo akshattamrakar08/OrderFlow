@@ -28,7 +28,7 @@ export class Register {
   protected readonly error = signal('');
   protected readonly form = inject(FormBuilder).nonNullable.group({
     fullName: ['', Validators.required],
-    email: ['', Validators.email],
+    email: ['', [Validators.required, Validators.email]],
     phoneNumber: ['', Validators.pattern(E164)],
     password: ['', [Validators.required, Validators.minLength(10)]],
   });
@@ -39,15 +39,10 @@ export class Register {
       this.form.markAllAsTouched();
       return;
     }
-    if (!email && !phoneNumber) {
-      this.haptics.warning();
-      this.error.set('Enter an email address or a phone number.');
-      return;
-    }
     const request: RegisterRequest = {
       fullName,
+      email,
       password,
-      ...(email && { email }),
       ...(phoneNumber && { phoneNumber }),
     };
     this.loading.set(true);
@@ -55,10 +50,8 @@ export class Register {
     this.customers.register(request).subscribe({
       next: () => {
         this.haptics.success();
-        this.toast.success('Account created');
-        void this.router.navigate(['/confirm'], {
-          queryParams: { identifier: email || phoneNumber },
-        });
+        this.toast.success('Account created. We emailed you a code.');
+        void this.router.navigate(['/confirm'], { queryParams: { identifier: email } });
       },
       error: (error: unknown) => {
         this.haptics.warning();

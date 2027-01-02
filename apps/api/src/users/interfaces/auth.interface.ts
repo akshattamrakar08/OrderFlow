@@ -4,9 +4,9 @@ export interface TokenSet {
   expiresInSeconds: number;
 }
 
-export interface SignUpInput {
+export interface CreateUserInput {
   username: string;
   password: string;
-  email?: string;
+  email: string;
   phoneNumber?: string;
 }

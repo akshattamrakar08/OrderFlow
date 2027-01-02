@@ -16,13 +16,12 @@ export interface EmailLine {
   total: string;
 }
 
-/**
- * Everything a template may show. Amounts and dates are already written for a person. The
- * template's own subject, heading and preheader are added when it is rendered.
- */
-export interface EmailContext {
+interface EmailContextBase {
   brand: string;
   name: string;
+}
+
+export interface OrderEmailContext extends EmailContextBase {
   orderId: string;
   placedOn: string;
   items: EmailLine[];
@@ -32,3 +31,16 @@ export interface EmailContext {
   orderUrl: string;
   newOrderUrl: string;
 }
+
+export interface AccountEmailContext extends EmailContextBase {
+  /** Empty when the email carries no code (the welcome). */
+  code: string;
+  codeMinutes: number;
+  shopUrl: string;
+}
+
+/**
+ * Everything a template may show. Amounts and dates are already written for a person. The
+ * template's own subject, heading and preheader are added when it is rendered.
+ */
+export type EmailContext = OrderEmailContext | AccountEmailContext;

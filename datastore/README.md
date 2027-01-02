@@ -67,6 +67,13 @@ Migrations are run **manually, on your machine** (and by hand for other environm
 - The `liquibase` service is defined in `docker-compose.yml` (profile `migrate`). It connects to MySQL through the Floci container as the alter user from `.env`, and mounts `datastore/` read-only.
 - The Liquibase 5 image has no MySQL driver, so the service sets `INSTALL_MYSQL=true`.
 - Running it again is safe. Applied changesets are skipped.
+- If the run stops with `Unable to download … mysql-connector-java`, the container cannot reach Maven Central (often an IPv6 problem inside Docker). Download the driver on your machine and mount it, with `INSTALL_MYSQL` emptied so the image does not try to download it:
+
+  ```bash
+  mkdir -p ~/jdbc && curl -fL -o ~/jdbc/mysql-connector-java-8.0.30.jar https://repo1.maven.org/maven2/mysql/mysql-connector-java/8.0.30/mysql-connector-java-8.0.30.jar
+  docker compose run --rm -e INSTALL_MYSQL= -v ~/jdbc/mysql-connector-java-8.0.30.jar:/liquibase/lib/mysql-connector-java-8.0.30.jar:ro liquibase
+  ```
+
 - If the connection is refused right after Terraform finished, wait a few seconds: MySQL reports ready slightly early.
 
 To inspect or undo the last changeset, override the command, for example `docker compose run --rm liquibase --search-path=/liquibase/changelog --changelog-file=schema/db.changelog-master.yaml status` (or `rollback-count 1`). Every changeset has a rollback.

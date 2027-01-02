@@ -14,19 +14,12 @@ import { CustomerDetailsDto } from './customer-details.dto';
 const E164_PATTERN = /^\+[1-9]\d{6,14}$/;
 
 export class RegisterCustomerRequestDto extends CustomerDetailsDto {
-  @ApiPropertyOptional({
-    example: 'ada@example.com',
-    description: 'Email or phone number is required.',
-  })
-  @IsOptional()
+  @ApiProperty({ example: 'ada@example.com', description: 'The confirmation code is sent here.' })
   @IsEmail()
   @MaxLength(254)
-  email?: string;
+  email!: string;
 
-  @ApiPropertyOptional({
-    example: '+14155550123',
-    description: 'E.164. Email or phone number is required.',
-  })
+  @ApiPropertyOptional({ example: '+14155550123', description: 'E.164.' })
   @IsOptional()
   @Matches(E164_PATTERN, { message: 'phoneNumber must be in E.164 form, for example +14155550123' })
   phoneNumber?: string;

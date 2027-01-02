@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { CurrencyRow, DatabaseConnection, OrderRow } from '@datastore';
-import { DatabaseError, OUTBOX_EVENT_TYPE } from '@datastore';
+import { DatabaseError, OUTBOX_EVENT_TYPE, RESOURCE_TYPE } from '@datastore';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 import { currentTraceparent } from '@utility/telemetry';
 import { currencyCodes } from '../common/currency-codes';
@@ -64,7 +64,8 @@ export class OrdersService {
         );
         await outboxEvents.add(
           {
-            aggregateId: order.id,
+            resourceType: RESOURCE_TYPE.ORDER,
+            resourceId: order.id,
             type: OUTBOX_EVENT_TYPE.ORDER_CREATED,
             // BIGINT values are strings in messages, as they are over HTTP.
             payload: {

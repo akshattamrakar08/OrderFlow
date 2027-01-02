@@ -92,7 +92,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
     const rows = await connection.db
       .select()
       .from(outboxEvents)
-      .where(eq(outboxEvents.aggregateId, orderId));
+      .where(eq(outboxEvents.resourceId, orderId));
     return rows.map((row) => row.type).sort();
   }
 
@@ -129,14 +129,14 @@ describe('payments (integration: real MySQL, fake provider)', () => {
           await connection.db
             .select({ id: outboxEvents.id })
             .from(outboxEvents)
-            .where(inArray(outboxEvents.aggregateId, orderIds))
+            .where(inArray(outboxEvents.resourceId, orderIds))
         ).map((row) => row.id);
         if (eventIds.length > 0) {
           await connection.db
             .delete(outboxEventLogs)
             .where(inArray(outboxEventLogs.outboxEventId, eventIds));
         }
-        await connection.db.delete(outboxEvents).where(inArray(outboxEvents.aggregateId, orderIds));
+        await connection.db.delete(outboxEvents).where(inArray(outboxEvents.resourceId, orderIds));
         await connection.db.delete(payments).where(inArray(payments.orderId, orderIds));
         await connection.db.delete(orderItems).where(inArray(orderItems.orderId, orderIds));
         await connection.db.delete(orders).where(inArray(orders.id, orderIds));
@@ -269,7 +269,7 @@ describe('payments (integration: real MySQL, fake provider)', () => {
       const orderId = await order(productId, 1);
       const { outboxEvents: queue } = database.dao;
       const mine = async (maxAttempts = 5) =>
-        (await queue.getPending(1_000, maxAttempts)).filter((row) => row.aggregateId === orderId);
+        (await queue.getPending(1_000, maxAttempts)).filter((row) => row.resourceId === orderId);
 
       const [created] = await mine();
       expect(created.type).toBe(OUTBOX_EVENT_TYPE.ORDER_CREATED);

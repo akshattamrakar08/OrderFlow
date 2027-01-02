@@ -3,7 +3,8 @@
 --changeset orderflow:0014-create-outbox-events
 CREATE TABLE outbox_events (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  aggregate_id  BIGINT UNSIGNED NOT NULL COMMENT 'e.g. orders.id',
+  resource_type ENUM('ORDER', 'USER_IDENTITY') NOT NULL COMMENT 'what resource_id points to',
+  resource_id   BIGINT UNSIGNED NOT NULL COMMENT 'the order or user identity the event is about',
   type          ENUM(
                   'ORDER_CREATED',
                   'INVENTORY_RESERVED',
@@ -14,7 +15,10 @@ CREATE TABLE outbox_events (
                   'PAYMENT_EXPIRED',
                   'PAYMENT_REFUNDED',
                   'ORDER_CONFIRMED',
-                  'ORDER_CANCELLED'
+                  'ORDER_CANCELLED',
+                  'USER_REGISTERED',
+                  'USER_VERIFICATION_REQUESTED',
+                  'USER_CONFIRMED'
                 ) NOT NULL,
   payload       JSON NOT NULL,
   trace_context VARCHAR(255) NULL COMMENT 'W3C traceparent, so the publisher continues the trace',
@@ -29,7 +33,7 @@ CREATE TABLE outbox_events (
   archived_at  DATETIME(3) NULL COMMENT 'set by a retention job; archived rows stay in the table and are skipped by hot queries',
   PRIMARY KEY (id),
   KEY idx_outbox_events_unpublished (published_at, id),
-  KEY idx_outbox_events_aggregate_id (aggregate_id),
+  KEY idx_outbox_events_resource (resource_type, resource_id),
   KEY idx_outbox_events_archived_at (archived_at),
   CONSTRAINT chk_outbox_events_deleted CHECK ((deleted_at IS NULL) = (deleted_by IS NULL)),
   CONSTRAINT fk_outbox_events_created_by FOREIGN KEY (created_by) REFERENCES user_identities (id),

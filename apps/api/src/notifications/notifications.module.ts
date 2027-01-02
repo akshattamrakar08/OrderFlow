@@ -9,8 +9,14 @@ import { EMAIL_TRANSPORT } from './channels/email/email.enum';
 import type { EmailTransport } from './channels/email/email.interface';
 import { EmailRenderer } from './channels/email/email-renderer.service';
 import { GmailEmailTransport } from './channels/email/gmail-email-transport';
-import { NOTIFICATION_CHANNELS } from './enums/notifications.enum';
-import type { NotificationChannel } from './interfaces/notifications.interface';
+import { NOTIFICATION_CHANNELS, NOTIFICATION_HANDLERS } from './enums/notifications.enum';
+import { AccountNotificationHandler } from './handlers/account-notification.handler';
+import { OrderNotificationHandler } from './handlers/order-notification.handler';
+import type {
+  NotificationChannel,
+  NotificationHandler,
+} from './interfaces/notifications.interface';
+import { NotificationHandlerFactory } from './notification-handler.factory';
 import { NotificationsService } from './notifications.service';
 import { OutboxPublisher } from './outbox-publisher.service';
 
@@ -23,6 +29,10 @@ const NO_ACCOUNT: EmailTransport = {
  * To add a channel (a websocket push, a mobile push): write a class that implements
  * `NotificationChannel`, provide it here and add it to the `NOTIFICATION_CHANNELS` list below.
  * Nothing else changes: the service builds one notification and gives it to every channel.
+ *
+ * To handle a new group of events (shipping, invoices): write a class that implements
+ * `NotificationHandler` (the events it knows and how to build the notification), provide it here
+ * and add it to the `NOTIFICATION_HANDLERS` list. The factory finds it by event type.
  */
 @Module({
   imports: [ConfigModule, DatastoreModule],
@@ -51,6 +61,14 @@ const NO_ACCOUNT: EmailTransport = {
       inject: [EmailChannel],
       useFactory: (email: EmailChannel): NotificationChannel[] => [email],
     },
+    OrderNotificationHandler,
+    AccountNotificationHandler,
+    {
+      provide: NOTIFICATION_HANDLERS,
+      inject: [OrderNotificationHandler, AccountNotificationHandler],
+      useFactory: (...handlers: NotificationHandler[]): NotificationHandler[] => handlers,
+    },
+    NotificationHandlerFactory,
     SystemActorService,
     NotificationsService,
     OutboxPublisher,

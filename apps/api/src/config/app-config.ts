@@ -17,6 +17,7 @@ const DEFAULT_RESERVATION_TTL_SECONDS = 300;
 const DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS = 30;
 const DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS = 5;
 const DEFAULT_EMAIL_FROM_NAME = 'OrderFlow';
+const MIN_PEPPER_LENGTH = 16;
 const DEFAULT_WEB_BASE_URL = 'http://localhost:4200';
 
 const positiveInt = z.coerce.number().int().positive();
@@ -61,6 +62,7 @@ const envSchema = z.object({
   [ENV_VAR.COGNITO_ISSUER]: z.url(),
   [ENV_VAR.COGNITO_ENDPOINT]: z.url().optional(),
   [ENV_VAR.COGNITO_AUTO_CONFIRM]: booleanString,
+  [ENV_VAR.VERIFICATION_PEPPER]: z.string().min(MIN_PEPPER_LENGTH),
   [ENV_VAR.COOKIE_SECURE]: booleanStringDefaultTrue,
   [ENV_VAR.COOKIE_SAME_SITE]: z.enum(COOKIE_SAME_SITE).default(COOKIE_SAME_SITE.STRICT),
   [ENV_VAR.COOKIE_DOMAIN]: optionalString,
@@ -155,6 +157,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
         endpoint: values[ENV_VAR.COGNITO_ENDPOINT],
         autoConfirm: values[ENV_VAR.COGNITO_AUTO_CONFIRM],
       },
+      verificationPepper: values[ENV_VAR.VERIFICATION_PEPPER],
       cookies: {
         secure: values[ENV_VAR.COOKIE_SECURE],
         sameSite: values[ENV_VAR.COOKIE_SAME_SITE],

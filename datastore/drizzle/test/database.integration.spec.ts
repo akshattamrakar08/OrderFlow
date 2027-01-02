@@ -8,9 +8,13 @@ import {
   BEHAVIOUR_TYPE,
   CONSUMER,
   CUSTOMER_STATUS,
+  NOTIFICATION_CHANNEL,
   ORDER_STATUS,
   SYSTEM_COMPONENT,
   USER_IDENTITY_STATUS,
+  VERIFICATION_PURPOSE,
+  VERIFICATION_RESOURCE_TYPE,
+  VERIFICATION_STATUS,
 } from '../../enums/database.enum';
 import { addressAssociations } from '../schema/address-associations.schema';
 import { addresses } from '../schema/addresses.schema';
@@ -23,6 +27,7 @@ import { processedMessages } from '../schema/processed-messages.schema';
 import { systemUsers } from '../schema/system-users.schema';
 import { userIdentities } from '../schema/user-identities.schema';
 import { userIdentityAssociations } from '../schema/user-identity-associations.schema';
+import { verificationChallenges } from '../schema/verification-challenges.schema';
 import { executorFor } from '../utils/transaction.util';
 
 const ACTOR_ID = 80_000_000_000_000;
@@ -192,7 +197,7 @@ describe('MySQL datastore (integration)', () => {
     const [rows] = await db.execute<{ table_name: string; auto_increment: string }[] & never>(
       sql`select table_name, auto_increment from information_schema.tables
           where table_schema = database() and table_name in
-          ('orders','order_items','inventory','payments','outbox_events','processed_messages','user_identities','customers','user_identity_associations','system_users','addresses','address_associations')`,
+          ('orders','order_items','inventory','payments','outbox_events','processed_messages','user_identities','customers','user_identity_associations','system_users','addresses','address_associations','verification_challenges')`,
     );
     const offsets = Object.fromEntries(
       (rows as unknown as { TABLE_NAME: string; AUTO_INCREMENT: string }[]).map((row) => [
@@ -213,6 +218,7 @@ describe('MySQL datastore (integration)', () => {
       system_users: expect.any(Number),
       addresses: expect.any(Number),
       address_associations: expect.any(Number),
+      verification_challenges: expect.any(Number),
     });
     const expectedMinimum = {
       orders: 1,
@@ -227,6 +233,7 @@ describe('MySQL datastore (integration)', () => {
       system_users: 11,
       addresses: 12,
       address_associations: 13,
+      verification_challenges: 20,
     };
     for (const [table, multiple] of Object.entries(expectedMinimum)) {
       expect(offsets[table]).toBeGreaterThanOrEqual(multiple * 10 ** 13);
@@ -629,6 +636,115 @@ describe('MySQL datastore (integration)', () => {
 
     it('rejects a link to an address that does not exist', async () => {
       expect(await failureCode(link(1))).toBe('ER_NO_REFERENCED_ROW');
+    });
+  });
+
+  describe('verification challenges', () => {
+    const challenge = (overrides: Partial<typeof verificationChallenges.$inferInsert> = {}) => ({
+      ...by,
+      resourceType: VERIFICATION_RESOURCE_TYPE.USER_IDENTITY,
+      resourceId: userIdentityId,
+      purpose: VERIFICATION_PURPOSE.EMAIL_CONFIRMATION,
+      channel: NOTIFICATION_CHANNEL.EMAIL,
+      codeHash: 'a'.repeat(64),
+      maxAttempts: 5,
+      lastSentAt: new Date(),
+      expiresAt: new Date(Date.now() + 600_000),
+      ...overrides,
+    });
+
+    afterEach(async () => {
+      await db
+        .delete(verificationChallenges)
+        .where(eq(verificationChallenges.resourceId, userIdentityId));
+    });
+
+    it('allows only one pending challenge for a resource and purpose', async () => {
+      await db.insert(verificationChallenges).values(challenge());
+      expect(await failureCode(db.insert(verificationChallenges).values(challenge()))).toBe(
+        'ER_DUP_ENTRY',
+      );
+    });
+
+    it('allows a new pending challenge once the old one is no longer pending', async () => {
+      const [first] = await db.insert(verificationChallenges).values(challenge());
+      await db
+        .update(verificationChallenges)
+        .set({ status: VERIFICATION_STATUS.SUPERSEDED })
+        .where(eq(verificationChallenges.id, first.insertId));
+      await db.insert(verificationChallenges).values(challenge());
+      const rows = await db
+        .select()
+        .from(verificationChallenges)
+        .where(eq(verificationChallenges.resourceId, userIdentityId));
+      expect(rows).toHaveLength(2);
+    });
+
+    it('starts pending, with no guesses and not used', async () => {
+      const [result] = await db.insert(verificationChallenges).values(challenge());
+      const [row] = await db
+        .select()
+        .from(verificationChallenges)
+        .where(eq(verificationChallenges.id, result.insertId));
+      expect(row).toMatchObject({
+        status: VERIFICATION_STATUS.PENDING,
+        attempts: 0,
+        sendCount: 1,
+        consumedAt: null,
+      });
+    });
+
+    it('rejects a status outside the enum', async () => {
+      expect(
+        await failureCode(
+          db
+            .insert(verificationChallenges)
+            .values(challenge({ status: 'MAYBE' as VERIFICATION_STATUS })),
+        ),
+      ).toBeDefined();
+    });
+
+    it('counts wrong guesses in the database, so two at once are both counted', async () => {
+      const [result] = await db.insert(verificationChallenges).values(challenge());
+      const dao = connection.dao.verificationChallenges;
+      const counts = await Promise.all([
+        dao.updateAttempts(result.insertId, by.createdBy),
+        dao.updateAttempts(result.insertId, by.createdBy),
+      ]);
+      expect([...counts].sort()).toEqual([1, 2]);
+      const [row] = await db
+        .select()
+        .from(verificationChallenges)
+        .where(eq(verificationChallenges.id, result.insertId));
+      expect(row.attempts).toBe(2);
+    });
+
+    it('changes only a pending challenge through the DAO', async () => {
+      const [result] = await db.insert(verificationChallenges).values(challenge());
+      const dao = connection.dao.verificationChallenges;
+      const actor = by.createdBy;
+      expect(
+        await dao.update(result.insertId, { status: VERIFICATION_STATUS.VERIFIED }, actor),
+      ).toBe(true);
+      expect(await dao.update(result.insertId, { status: VERIFICATION_STATUS.LOCKED }, actor)).toBe(
+        false,
+      );
+    });
+
+    it('finds the newest challenge whatever its state', async () => {
+      const dao = connection.dao.verificationChallenges;
+      const [first] = await db.insert(verificationChallenges).values(challenge());
+      await db
+        .update(verificationChallenges)
+        .set({ status: VERIFICATION_STATUS.SUPERSEDED })
+        .where(eq(verificationChallenges.id, first.insertId));
+      const [second] = await db.insert(verificationChallenges).values(challenge());
+      const latest = await dao.getLatest(
+        VERIFICATION_RESOURCE_TYPE.USER_IDENTITY,
+        userIdentityId,
+        VERIFICATION_PURPOSE.EMAIL_CONFIRMATION,
+      );
+      expect(latest?.id).toBe(second.insertId);
     });
   });
 

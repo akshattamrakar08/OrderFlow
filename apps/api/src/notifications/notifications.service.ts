@@ -1,65 +1,67 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  DatabaseConnection,
-  NotificationTemplateRow,
-  OrderRow,
-  OutboxEventRow,
-} from '@datastore';
-import {
-  BEHAVIOUR_TYPE,
-  EVENT_LOG_STATUS,
-  NOTIFICATION_CHANNEL,
-  ORDER_CANCEL_REASON,
-  OUTBOX_EVENT_TYPE,
-} from '@datastore';
-import { currencyCodes } from '../common/currency-codes';
-import { CONFIG_TOKEN } from '../config/enums/config.enum';
-import type { AppConfig } from '../config/interfaces/app-config.interface';
+import type { DatabaseConnection, NotificationTemplateRow, OutboxEventRow } from '@datastore';
+import { EVENT_LOG_STATUS, NOTIFICATION_CHANNEL } from '@datastore';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import { safeDetail } from './delivery-detail.util';
-import { NOTIFICATION_CHANNELS, SKIP_REASON, WEB_PATH } from './enums/notifications.enum';
+import { NOTIFICATION_CHANNELS, SKIP_REASON } from './enums/notifications.enum';
 import type {
   DeliveryReport,
   Notification,
   NotificationChannel,
 } from './interfaces/notifications.interface';
-
-const FALLBACK_NAME = 'there';
-const FALLBACK_ITEM = 'Item no longer available';
+import { NotificationHandlerFactory } from './notification-handler.factory';
 
 /**
- * Turns one outbox event into a notification and hands it to every channel, each with its own
+ * Turns one outbox event into a notification and hands it to every channel. The handler for the
+ * event's group (order events, account events) builds the notification; each channel gets its own
  * template, found in the `notification_templates` table by event and channel. An event with no
- * template tells the customer nothing. It says what happened on each channel and never throws for
- * a channel that fails: the publisher records that and tries the event again, and a channel that
- * already sent it is not asked twice.
+ * handler or no template tells nobody anything. It says what happened on each channel and never
+ * throws for a channel that fails: the publisher records that and tries the event again, and a
+ * channel that already sent it is not asked twice.
  */
 @Injectable()
 export class NotificationsService {
   constructor(
     @Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection,
-    @Inject(CONFIG_TOKEN.APP_CONFIG) private readonly config: AppConfig,
     @Inject(NOTIFICATION_CHANNELS) private readonly channels: NotificationChannel[],
+    private readonly handlers: NotificationHandlerFactory,
   ) {}
 
+  /** Payload keys to remove once the event is handled (for example a one-time code). */
+  redactionsOf(event: OutboxEventRow): readonly string[] {
+    return this.handlers.for(event.type)?.redact ?? [];
+  }
+
   async handle(event: OutboxEventRow): Promise<DeliveryReport[]> {
+    const handler = this.handlers.for(event.type);
+    if (!handler) {
+      return [skipped(SKIP_REASON.NO_HANDLER)];
+    }
     let templates: NotificationTemplateRow[];
     let notification: Notification | SKIP_REASON;
     try {
       templates = await this.database.dao.notificationTemplates.getForEvent(
         event.type,
-        this.cancelReasonOf(event),
+        handler.cancelReason?.(event),
       );
       if (templates.length === 0) {
         return [skipped(SKIP_REASON.NO_TEMPLATE)];
       }
-      notification = await this.build(event);
+      notification = await handler.build(event);
     } catch (error) {
       return [{ status: EVENT_LOG_STATUS.FAILED, detail: safeDetail(error), durationMs: 0 }];
     }
     if (typeof notification === 'string') {
       return [skipped(notification)];
     }
+    return this.deliverAll(event, notification, templates);
+  }
+
+  private async deliverAll(
+    event: OutboxEventRow,
+    notification: Notification,
+    templates: NotificationTemplateRow[],
+  ): Promise<DeliveryReport[]> {
     const sent = await this.alreadySent(event.id);
     const reports: DeliveryReport[] = [];
     for (const channel of this.channels) {
@@ -101,78 +103,6 @@ export class NotificationsService {
         .filter((log) => log.status === EVENT_LOG_STATUS.SENT && log.channel)
         .map((log) => log.channel as NOTIFICATION_CHANNEL),
     );
-  }
-
-  /** A cancelled order has one template per reason; an old event with no reason is a failed payment. */
-  private cancelReasonOf(event: OutboxEventRow): ORDER_CANCEL_REASON | undefined {
-    if (event.type !== OUTBOX_EVENT_TYPE.ORDER_CANCELLED) {
-      return undefined;
-    }
-    const { reason } = event.payload as { reason?: ORDER_CANCEL_REASON };
-    return reason ?? ORDER_CANCEL_REASON.PAYMENT_FAILED;
-  }
-
-  private async build(event: OutboxEventRow): Promise<Notification | SKIP_REASON> {
-    const { orders, userIdentities, payments } = this.database.dao;
-    const order = await orders.getById(Number((event.payload as { orderId?: string }).orderId));
-    if (!order) {
-      return SKIP_REASON.NO_ORDER;
-    }
-    const user = await userIdentities.getById(order.userIdentityId);
-    if (!user) {
-      return SKIP_REASON.NO_RECIPIENT;
-    }
-    const payment = await payments.getByOrderId(order.id);
-    const web = this.config.notifications.webBaseUrl;
-    return {
-      recipient: {
-        userIdentityId: user.id,
-        name: user.fullName?.split(' ')[0] || FALLBACK_NAME,
-        email: user.email ?? undefined,
-        allows: { [NOTIFICATION_CHANNEL.EMAIL]: await this.allowsEmail(user.id) },
-      },
-      order: {
-        id: order.id,
-        createdAt: order.createdAt,
-        currency: await this.currencyOf(order),
-        total: order.totalAmount,
-        items: await this.linesOf(order.id),
-        payBy: payment?.expiresAt,
-      },
-      links: {
-        pay: `${web}${WEB_PATH.ORDERS}/${order.id}/${WEB_PATH.PAY}`,
-        order: `${web}${WEB_PATH.ORDERS}/${order.id}`,
-        newOrder: `${web}${WEB_PATH.NEW_ORDER}`,
-      },
-    };
-  }
-
-  private async currencyOf(order: OrderRow): Promise<string> {
-    const codes = await currencyCodes(this.database.dao.currencies, [order.currencyId]);
-    return codes.get(order.currencyId) ?? '';
-  }
-
-  private async linesOf(orderId: number) {
-    const { orderItems, inventory } = this.database.dao;
-    const items = await orderItems.getByOrderId(orderId);
-    const products = await inventory.getByIds(items.map((item) => item.productId));
-    const names = new Map(products.map((product) => [product.id, product.name]));
-    return items.map((item) => ({
-      name: names.get(item.productId) ?? FALLBACK_ITEM,
-      quantity: item.quantity,
-      total: item.unitPrice * item.quantity,
-    }));
-  }
-
-  /** A customer who turned email off gets none. Someone with no customer profile gets them. */
-  private async allowsEmail(userIdentityId: number): Promise<boolean> {
-    const { userIdentityAssociations, customers } = this.database.dao;
-    const link = await userIdentityAssociations.getByIdentityAndType(
-      userIdentityId,
-      BEHAVIOUR_TYPE.CUSTOMER,
-    );
-    const customer = link && (await customers.getById(link.resourceId));
-    return customer ? customer.notifyByEmail : true;
   }
 }
 

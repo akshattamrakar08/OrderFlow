@@ -7,6 +7,7 @@ import {
   ORDER_CANCEL_REASON,
   ORDER_STATUS,
   OUTBOX_EVENT_TYPE,
+  RESOURCE_TYPE,
   PAYMENT_STATUS,
   SYSTEM_COMPONENT,
 } from '@datastore';
@@ -619,7 +620,8 @@ export class PaymentsService {
   ): Promise<void> {
     return this.database.dao.outboxEvents.add(
       {
-        aggregateId: payment.orderId,
+        resourceType: RESOURCE_TYPE.ORDER,
+        resourceId: payment.orderId,
         type,
         payload: {
           orderId: String(payment.orderId),

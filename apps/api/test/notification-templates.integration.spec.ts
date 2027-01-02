@@ -5,10 +5,22 @@ import type { DatabaseConnection, NotificationTemplateRow } from '@datastore';
 import { NOTIFICATION_CHANNEL, ORDER_CANCEL_REASON, OUTBOX_EVENT_TYPE } from '@datastore';
 import { AppModule } from '../src/app.module';
 import { DATASTORE_TOKEN } from '../src/datastore/enums/datastore.enum';
-import type { EmailContext } from '../src/notifications/channels/email/email.interface';
+import type {
+  AccountEmailContext,
+  EmailContext,
+  OrderEmailContext,
+} from '../src/notifications/channels/email/email.interface';
 import { EmailRenderer } from '../src/notifications/channels/email/email-renderer.service';
 
-const CONTEXT: EmailContext = {
+const ACCOUNT: AccountEmailContext = {
+  brand: 'OrderFlow',
+  name: 'Ada',
+  code: '482913',
+  codeMinutes: 10,
+  shopUrl: 'http://localhost:4200/',
+};
+
+const CONTEXT: OrderEmailContext = {
   brand: 'OrderFlow',
   name: 'Ada',
   orderId: '10',
@@ -144,5 +156,39 @@ describe('notification templates (integration: real MySQL)', () => {
     expect(html).not.toContain('<script>');
     expect(html).not.toContain('<b onclick');
     expect(html).toContain('&lt;script&gt;');
+  });
+
+  const ACCOUNT_EVENTS: Array<[OUTBOX_EVENT_TYPE, string]> = [
+    [OUTBOX_EVENT_TYPE.USER_REGISTERED, 'Your OrderFlow confirmation code: 482913'],
+    [OUTBOX_EVENT_TYPE.USER_VERIFICATION_REQUESTED, 'Your OrderFlow confirmation code: 482913'],
+    [OUTBOX_EVENT_TYPE.USER_CONFIRMED, 'Welcome to OrderFlow'],
+  ];
+
+  it.each(ACCOUNT_EVENTS)('has an account email for %s', async (type, subject) => {
+    const email = await renderer.render(await templateFor(type), ACCOUNT as EmailContext);
+    expect(email.subject).toBe(subject);
+    expect(email.html).toContain('Hi Ada,');
+    expect(email.html).toContain('<table');
+    expect(email.html).not.toMatch(
+      /<style|<link|var\(|display:\s*(flex|grid)|@media|<script|<img/i,
+    );
+    expect(email.html).not.toContain('placed an order');
+  });
+
+  it('shows the code large and says how long it works', async () => {
+    const { html, text } = await renderer.render(
+      await templateFor(OUTBOX_EVENT_TYPE.USER_REGISTERED),
+      ACCOUNT as EmailContext,
+    );
+    expect(html).toContain('482913');
+    expect(text).toContain('10 minutes');
+  });
+
+  it('links the welcome to the shop', async () => {
+    const { html } = await renderer.render(
+      await templateFor(OUTBOX_EVENT_TYPE.USER_CONFIRMED),
+      ACCOUNT as EmailContext,
+    );
+    expect(html).toContain('href="http://localhost:4200/"');
   });
 });
