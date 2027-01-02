@@ -1,0 +1,5 @@
+export enum OUTBOX_POLL {
+  BATCH_SIZE = 20,
+  MAX_ATTEMPTS = 5,
+  MILLIS_PER_SECOND = 1_000,
+}

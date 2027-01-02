@@ -1,3 +1,4 @@
+import { MESSAGE_BROKER } from '../../src/messaging/enums/messaging.enum';
 import { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CACHE_DRIVER, INTEGRATION_PROVIDER } from '@datastore';
@@ -55,7 +56,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     },
     database: { host: 'unused', port: 1, user: 'u', password: 'p', database: 'd', poolSize: 1 },
     cache: { driver: CACHE_DRIVER.REDIS_PROTOCOL, host: 'unused', port: 1 },
-    notifications: { pollIntervalSeconds: 0, webBaseUrl: 'http://localhost:4200' },
+    messaging: {
+      broker: MESSAGE_BROKER.MEMORY,
+      region: 'us-east-1',
+      queuePrefix: 'test-',
+      publishIntervalSeconds: 0,
+    },
+    notifications: { webBaseUrl: 'http://localhost:4200' },
     payments: {
       reservationTtlSeconds: 300,
       sweepIntervalSeconds: 0,

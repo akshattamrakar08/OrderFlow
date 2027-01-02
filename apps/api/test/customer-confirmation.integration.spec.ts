@@ -26,7 +26,9 @@ import { configureApp } from '../src/app.setup';
 import { DATASTORE_TOKEN } from '../src/datastore/enums/datastore.enum';
 import { EMAIL_TRANSPORT } from '../src/notifications/channels/email/email.enum';
 import type { EmailMessage } from '../src/notifications/channels/email/email.interface';
-import { OutboxPublisher } from '../src/notifications/outbox-publisher.service';
+import { MessageConsumer } from '../src/messaging/message-consumer.service';
+import { NotificationMessageHandler } from '../src/notifications/notification-message.handler';
+import { OutboxPublisher } from '../src/outbox/outbox-publisher.service';
 
 const MARKER = 'it-confirm';
 const PASSWORD = 'Correct-horse-9';
@@ -36,7 +38,7 @@ describe('confirming an email with a one-time code (integration: Floci, MySQL, c
   let server: ReturnType<INestApplication['getHttpServer']>;
   let connection: DrizzleDatabaseConnection;
   let database: DatabaseConnection;
-  let publisher: OutboxPublisher;
+  let deliver: () => Promise<void>;
   const sent: EmailMessage[] = [];
   const email = `${MARKER}-${Date.now()}@example.com`;
   let identityId: number;
@@ -52,6 +54,7 @@ describe('confirming an email with a one-time code (integration: Floci, MySQL, c
   beforeAll(async () => {
     process.env.COGNITO_AUTO_CONFIRM = 'false';
     process.env.OUTBOX_POLL_INTERVAL_SECONDS = '0';
+    process.env.MESSAGE_BROKER = 'MEMORY';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(EMAIL_TRANSPORT)
       .useValue({
@@ -67,7 +70,13 @@ describe('confirming an email with a one-time code (integration: Floci, MySQL, c
     server = app.getHttpServer();
     database = app.get<DatabaseConnection>(DATASTORE_TOKEN.DATABASE);
     connection = database as unknown as DrizzleDatabaseConnection;
-    publisher = app.get(OutboxPublisher);
+    const publisher = app.get(OutboxPublisher);
+    const consumer = app.get(MessageConsumer);
+    const handler = app.get(NotificationMessageHandler);
+    deliver = async () => {
+      await publisher.publish();
+      await consumer.poll(handler);
+    };
   });
 
   afterAll(async () => {
@@ -143,7 +152,7 @@ describe('confirming an email with a one-time code (integration: Floci, MySQL, c
   });
 
   it('emails the code when the outbox is published, and removes it from the event', async () => {
-    await publisher.publish();
+    await deliver();
     const message = sent.find((candidate) => candidate.to === email);
     expect(message?.subject).toMatch(/confirmation code: \d{6}/);
     expect(message?.html).toContain('<table');
@@ -201,7 +210,7 @@ describe('confirming an email with a one-time code (integration: Floci, MySQL, c
       .where(eq(verificationChallenges.resourceId, identityId));
     expect(challenge).toMatchObject({ status: VERIFICATION_STATUS.VERIFIED });
     expect(challenge.consumedAt).not.toBeNull();
-    await publisher.publish();
+    await deliver();
     expect(sent.some((candidate) => candidate.subject.startsWith('Welcome to'))).toBe(true);
   });
 

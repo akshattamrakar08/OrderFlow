@@ -2,6 +2,7 @@ import { CACHE_DRIVER, INTEGRATION_PROVIDER } from '@datastore';
 import { z } from 'zod';
 import { LOG_LEVEL } from '@utility/logging';
 import { ENV_VAR } from '../common/enums/runtime.enum';
+import { MESSAGE_BROKER } from '../messaging/enums/messaging.enum';
 import { COOKIE_SAME_SITE } from './enums/config.enum';
 import { AppConfig } from './interfaces/app-config.interface';
 
@@ -15,7 +16,8 @@ const DEFAULT_METRICS_PORT = 9464;
 const DEFAULT_AWS_REGION = 'us-east-1';
 const DEFAULT_RESERVATION_TTL_SECONDS = 300;
 const DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS = 30;
-const DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS = 5;
+const DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS = 1;
+const DEFAULT_QUEUE_PREFIX = 'orderflow-';
 const DEFAULT_EMAIL_FROM_NAME = 'OrderFlow';
 const MIN_PEPPER_LENGTH = 16;
 const DEFAULT_WEB_BASE_URL = 'http://localhost:4200';
@@ -83,6 +85,9 @@ const envSchema = z.object({
   [ENV_VAR.OUTBOX_POLL_INTERVAL_SECONDS]: nonNegativeInt.default(
     DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS,
   ),
+  [ENV_VAR.MESSAGE_BROKER]: z.enum(MESSAGE_BROKER).default(MESSAGE_BROKER.SQS),
+  [ENV_VAR.SQS_ENDPOINT]: z.url().optional(),
+  [ENV_VAR.SQS_QUEUE_PREFIX]: z.string().default(DEFAULT_QUEUE_PREFIX),
 });
 
 /** Validates the environment once at startup and fails fast, listing every problem. */
@@ -174,8 +179,14 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
         [ENV_VAR.STRIPE_WEBHOOK_SECRET]: values[ENV_VAR.STRIPE_WEBHOOK_SECRET],
       },
     },
+    messaging: {
+      broker: values[ENV_VAR.MESSAGE_BROKER],
+      region: values[ENV_VAR.AWS_REGION],
+      endpoint: values[ENV_VAR.SQS_ENDPOINT],
+      queuePrefix: values[ENV_VAR.SQS_QUEUE_PREFIX],
+      publishIntervalSeconds: values[ENV_VAR.OUTBOX_POLL_INTERVAL_SECONDS],
+    },
     notifications: {
-      pollIntervalSeconds: values[ENV_VAR.OUTBOX_POLL_INTERVAL_SECONDS],
       webBaseUrl: values[ENV_VAR.WEB_BASE_URL].replace(/\/+$/, ''),
       email:
         values[ENV_VAR.EMAIL_USER] && values[ENV_VAR.EMAIL_APP_PASSWORD]

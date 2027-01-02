@@ -3,7 +3,7 @@
 --changeset orderflow:0002-create-system-users
 CREATE TABLE system_users (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  component   ENUM('MIGRATION', 'API', 'OUTBOX_PUBLISHER', 'INVENTORY_WORKER', 'PAYMENT_WORKER', 'WORKFLOW_WORKER') NOT NULL COMMENT 'the part of the system this user acts as',
+  component   ENUM('MIGRATION', 'API', 'OUTBOX_PUBLISHER', 'INVENTORY_WORKER', 'PAYMENT_WORKER', 'WORKFLOW_WORKER', 'NOTIFICATION_WORKER') NOT NULL COMMENT 'the part of the system this user acts as',
   description VARCHAR(255) NULL,
   created_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   created_by   BIGINT UNSIGNED NOT NULL,

@@ -35,6 +35,7 @@ import type {
   NewOutboxEventLogRow,
   NotificationTemplateRow,
   NewOutboxEventRow,
+  NewProcessedMessageRow,
   NewVerificationChallengeRow,
   VerificationChallengeRow,
   OutboxEventLogRow,
@@ -296,17 +297,22 @@ export interface OutboxEventsDao {
     maxAttempts: number,
     transaction?: Transaction,
   ): Promise<OutboxEventRow[]>;
-  /**
-   * Marks the event handled; false if another instance already did. `redact` names payload keys
-   * (a one-time code) that are removed in the same update, so they do not outlive their use.
-   */
-  markPublished(
+  getById(id: number, transaction?: Transaction): Promise<OutboxEventRow | undefined>;
+  /** Marks the event as put on its queues; false if another instance already did. */
+  markPublished(id: number, actorId: number, transaction?: Transaction): Promise<boolean>;
+  /** Removes payload keys (a one-time code) once they have been used, so they do not outlive it. */
+  redactPayload(
     id: number,
+    keys: readonly string[],
     actorId: number,
-    redact?: readonly string[],
     transaction?: Transaction,
-  ): Promise<boolean>;
+  ): Promise<void>;
   recordFailure(id: number, actorId: number, transaction?: Transaction): Promise<void>;
+}
+
+export interface ProcessedMessagesDao {
+  /** Records that a consumer handled an event. False if it already had: the message is a repeat. */
+  add(row: NewProcessedMessageRow, transaction?: Transaction): Promise<boolean>;
 }
 
 export interface NotificationTemplatesDao {
@@ -398,6 +404,7 @@ export interface DataAccess {
   readonly payments: PaymentsDao;
   readonly orderItems: OrderItemsDao;
   readonly outboxEvents: OutboxEventsDao;
+  readonly processedMessages: ProcessedMessagesDao;
   readonly outboxEventLogs: OutboxEventLogsDao;
   readonly verificationChallenges: VerificationChallengesDao;
   readonly notificationTemplates: NotificationTemplatesDao;

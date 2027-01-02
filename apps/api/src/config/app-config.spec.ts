@@ -139,7 +139,11 @@ describe('loadAppConfig', () => {
     expect(config.notifications).toMatchObject({
       email: { user: 'shop@gmail.com', password: 'abcd efgh ijkl mnop', fromName: 'OrderFlow' },
       webBaseUrl: 'https://shop.example.com',
-      pollIntervalSeconds: 5,
+    });
+    expect(config.messaging).toMatchObject({
+      broker: 'SQS',
+      queuePrefix: 'orderflow-',
+      publishIntervalSeconds: 1,
     });
   });
 

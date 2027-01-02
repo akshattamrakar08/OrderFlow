@@ -1,3 +1,4 @@
+import type { MESSAGE_BROKER } from '../../messaging/enums/messaging.enum';
 import type { CACHE_DRIVER, INTEGRATION_PROVIDER } from '@datastore';
 import type { LOG_LEVEL } from '@utility/logging';
 import type { COOKIE_SAME_SITE } from '../enums/config.enum';
@@ -49,9 +50,18 @@ export interface AppConfig {
       domain?: string;
     };
   };
+  messaging: {
+    /** Which adapter carries the messages: MESSAGE_BROKER in the environment. */
+    broker: MESSAGE_BROKER;
+    region: string;
+    /** Only for Floci. Leave unset on AWS. */
+    endpoint?: string;
+    /** Put in front of every queue name, e.g. `orderflow-` gives `orderflow-notification`. */
+    queuePrefix: string;
+    /** How often the outbox is read and its events put on the queues; 0 turns it off. */
+    publishIntervalSeconds: number;
+  };
   notifications: {
-    /** How often the outbox is read and its events turned into emails; 0 turns it off. */
-    pollIntervalSeconds: number;
     /** Where the web app is, for the links in emails. */
     webBaseUrl: string;
     /** The sending account. Without it no email is sent and events wait in the outbox. */

@@ -3,7 +3,7 @@
 --changeset orderflow:0015-create-processed-messages
 CREATE TABLE processed_messages (
   id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  consumer     ENUM('INVENTORY_WORKER', 'PAYMENT_WORKER', 'WORKFLOW_WORKER') NOT NULL,
+  consumer     ENUM('INVENTORY_WORKER', 'PAYMENT_WORKER', 'WORKFLOW_WORKER', 'NOTIFICATION_WORKER') NOT NULL,
   event_id     BIGINT UNSIGNED NOT NULL COMMENT 'outbox_events.id of the processed event',
   processed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   created_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

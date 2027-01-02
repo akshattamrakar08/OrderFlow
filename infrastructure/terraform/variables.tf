@@ -113,7 +113,7 @@ variable "app_log_retention_days" {
 variable "queue_names" {
   description = "Work queues. Each also gets a dead-letter queue named <name>-dlq."
   type        = list(string)
-  default     = ["inventory", "payment", "workflow"]
+  default     = ["inventory", "payment", "workflow", "notification"]
 }
 
 variable "queue_name_prefix" {
