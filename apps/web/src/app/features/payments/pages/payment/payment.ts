@@ -19,10 +19,16 @@ import { apiErrorOf, messageOf } from '@core/utils/api-error';
 import { formatMoney } from '@core/utils/money';
 import { Button } from '@shared/ui/button/button';
 import { Counter } from '@shared/ui/counter/counter';
-import { Countdown } from '@shared/ui/countdown/countdown';
 import { Icon } from '@shared/ui/icon/icon';
 import { Skeleton } from '@shared/ui/skeleton/skeleton';
-import { CARD_BRAND_LABEL, SLOW_AFTER_MS } from '../../constants/payment.constant';
+import { ORDER_STATUS } from '../../../orders/enums/order.enum';
+import { OrdersApi } from '../../../orders/services/orders.api';
+import {
+  CARD_BRAND_LABEL,
+  ORDER_CHECK_EVERY_MS,
+  ORDER_CHECK_TRIES,
+  SLOW_AFTER_MS,
+} from '../../constants/payment.constant';
 import {
   PAYMENT_STATUS,
   PAYMENT_VIEW,
@@ -30,7 +36,12 @@ import {
   STRIPE_RETURN,
 } from '../../enums/payment.enum';
 import { Payment, SavedMethod, StartedPayment } from '../../interfaces/payment.interface';
-import { StripeClient, StripeElement, StripeElements } from '../../interfaces/stripe.interface';
+import {
+  StripeClient,
+  StripeElement,
+  StripeElements,
+  StripeNamedAddress,
+} from '../../interfaces/stripe.interface';
 import { PaymentStream } from '../../services/payment-stream';
 import { PaymentsApi } from '../../services/payments.api';
 import { StripeLoader } from '../../services/stripe-loader';
@@ -38,20 +49,23 @@ import { StripeLoader } from '../../services/stripe-loader';
 const NEW_CARD = 'new';
 
 /**
- * Pays for an order inside the app. The server holds the stock for a few minutes (the countdown);
- * the card form is Stripe's own, so card numbers never reach us. What decides the outcome is the
- * server's record, set by the provider's webhook, so after confirming this screen asks the server
- * until it is settled. That also covers a browser that was closed or lost its connection.
+ * Pays for an order inside the app. Nothing is held while the form is open. The Pay button first
+ * asks the server to hold the stock (and learns at once if it is gone, before any money moves),
+ * then sends the card to Stripe, whose own form means card numbers never reach us. What decides the
+ * outcome is the server's record, set by the provider's webhook and the order workflow, so after
+ * confirming this screen waits for the server to say the payment and then the order are settled.
+ * That also covers a browser that was closed or lost its connection.
  */
 @Component({
   selector: 'app-payment',
-  imports: [RouterLink, Button, Counter, Countdown, Icon, Skeleton],
+  imports: [RouterLink, Button, Counter, Icon, Skeleton],
   templateUrl: './payment.html',
   styleUrl: './payment.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentPage implements OnInit {
   private readonly api = inject(PaymentsApi);
+  private readonly orders = inject(OrdersApi);
   private readonly stream = inject(PaymentStream);
   private readonly stripeLoader = inject(StripeLoader);
   private readonly haptics = inject(Haptics);
@@ -80,13 +94,16 @@ export class PaymentPage implements OnInit {
   private readonly started = signal<StartedPayment | null>(null);
   private stripe?: StripeClient;
   private elements?: StripeElements;
-  private mounted: StripeElement[] = [];
+  private addressElement?: StripeElement;
+  private cardElement?: StripeElement;
   private watching?: Subscription;
   private slowTimer?: ReturnType<typeof setTimeout>;
+  private orderTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.slowTimer);
+      clearTimeout(this.orderTimer);
       this.watching?.unsubscribe();
       this.unmount();
     });
@@ -104,16 +121,27 @@ export class PaymentPage implements OnInit {
   protected async pay(): Promise<void> {
     const started = this.started();
     if (!this.stripe || !started || this.paying()) return;
-    const returnUrl = `${this.document.location.origin}/orders/${this.id()}/pay`;
     const saved = this.choice() !== NEW_CARD;
     if (!saved && !this.elements) return;
     this.paying.set(true);
     this.error.set('');
+    const details = saved ? await this.addressDetails() : undefined;
+    if (saved && !details) {
+      this.paying.set(false);
+      this.error.set('Enter your name and address to pay with a saved card.');
+      return;
+    }
+    if (!(await this.holdStock())) return;
+    const returnUrl = `${this.document.location.origin}/orders/${this.id()}/pay`;
     const result = await this.stripe.confirmPayment(
-      saved
+      saved && details
         ? {
             clientSecret: started.clientSecret,
-            confirmParams: { return_url: returnUrl, payment_method: this.choice() },
+            confirmParams: {
+              return_url: returnUrl,
+              payment_method: this.choice(),
+              shipping: details,
+            },
             redirect: 'if_required',
           }
         : {
@@ -134,14 +162,6 @@ export class PaymentPage implements OnInit {
   protected choose(choice: string): void {
     this.choice.set(choice);
     this.error.set('');
-  }
-
-  /** The time to pay ran out while the form was open and nothing was sent. */
-  protected timeIsUp(): void {
-    if (this.view() === PAYMENT_VIEW.READY && !this.paying()) {
-      this.unmount();
-      this.view.set(PAYMENT_VIEW.EXPIRED);
-    }
   }
 
   protected retryLoad(): void {
@@ -210,25 +230,65 @@ export class PaymentPage implements OnInit {
     this.view.set(PAYMENT_VIEW.READY);
   }
 
-  /** Puts Stripe's address and card fields into the page once both holders are in the DOM. */
-  private mount(): void {
-    const payment = this.paymentHost()?.nativeElement;
-    const address = this.addressHost()?.nativeElement;
-    if (this.choice() !== NEW_CARD) {
-      this.unmount();
-      return;
+  /**
+   * Asks the server to hold the stock. Nothing is sent to Stripe unless it does. A sold-out answer
+   * means the order was cancelled on the spot, so the customer is told and nothing is charged.
+   */
+  private async holdStock(): Promise<boolean> {
+    try {
+      await firstValueFrom(this.api.attempt(this.id()));
+      return true;
+    } catch (error) {
+      this.paying.set(false);
+      switch (apiErrorOf(error)?.code) {
+        case API_ERROR_CODE.INVENTORY_INSUFFICIENT_STOCK:
+          this.haptics.warning();
+          this.unmount();
+          this.view.set(PAYMENT_VIEW.SOLD_OUT);
+          break;
+        case API_ERROR_CODE.PAYMENT_ORDER_NOT_PAYABLE:
+          this.unmount();
+          this.showHowItEnded();
+          break;
+        default:
+          this.error.set(messageOf(error));
+      }
+      return false;
     }
-    if (!this.elements || !payment || !address || this.mounted.length > 0) return;
-    const billing = this.elements.create(STRIPE_ELEMENT.ADDRESS, { mode: 'billing' });
-    const card = this.elements.create(STRIPE_ELEMENT.PAYMENT);
-    billing.mount(address);
-    card.mount(payment);
-    this.mounted = [billing, card];
+  }
+
+  /** The name and address typed into Stripe's address field, or nothing if it is not complete. */
+  private async addressDetails(): Promise<StripeNamedAddress | undefined> {
+    const answer = await this.addressElement?.getValue?.();
+    return answer?.complete ? answer.value : undefined;
+  }
+
+  /**
+   * Puts Stripe's address field into the page (for every kind of payment: the provider needs the
+   * customer's name and address) and the card field when a new card is chosen.
+   */
+  private mount(): void {
+    const address = this.addressHost()?.nativeElement;
+    const payment = this.paymentHost()?.nativeElement;
+    if (!this.elements) return;
+    if (address && !this.addressElement) {
+      this.addressElement = this.elements.create(STRIPE_ELEMENT.ADDRESS, { mode: 'billing' });
+      this.addressElement.mount(address);
+    }
+    if (this.choice() !== NEW_CARD) {
+      this.cardElement?.destroy();
+      this.cardElement = undefined;
+    } else if (payment && !this.cardElement) {
+      this.cardElement = this.elements.create(STRIPE_ELEMENT.PAYMENT);
+      this.cardElement.mount(payment);
+    }
   }
 
   private unmount(): void {
-    this.mounted.forEach((element) => element.destroy());
-    this.mounted = [];
+    this.addressElement?.destroy();
+    this.cardElement?.destroy();
+    this.addressElement = undefined;
+    this.cardElement = undefined;
   }
 
   /** Card sent: the provider's webhook settles it and the server pushes the result here. */
@@ -243,21 +303,56 @@ export class PaymentPage implements OnInit {
   }
 
   private settle(status: PAYMENT_STATUS): void {
-    clearTimeout(this.slowTimer);
     this.paying.set(false);
     this.unmount();
     switch (status) {
       case PAYMENT_STATUS.SUCCEEDED:
-        this.haptics.success();
-        this.view.set(PAYMENT_VIEW.PAID);
-        break;
+        this.view.set(PAYMENT_VIEW.CONFIRMING);
+        this.checkOrder(ORDER_CHECK_TRIES);
+        return;
       case PAYMENT_STATUS.EXPIRED:
         this.view.set(PAYMENT_VIEW.EXPIRED);
+        break;
+      case PAYMENT_STATUS.REFUND_PENDING:
+      case PAYMENT_STATUS.REFUNDED:
+        this.view.set(PAYMENT_VIEW.NOT_COMPLETED);
         break;
       default:
         this.haptics.warning();
         this.view.set(PAYMENT_VIEW.FAILED);
     }
+    clearTimeout(this.slowTimer);
+  }
+
+  /**
+   * The money arrived, but the order is confirmed a moment later by the server's workflow, and is
+   * cancelled (and the money sent back) if the items could not be kept. Ask until it says which.
+   */
+  private checkOrder(triesLeft: number): void {
+    this.orders.get(this.id()).subscribe({
+      next: (order) => {
+        if (order.status === ORDER_STATUS.CONFIRMED) {
+          clearTimeout(this.slowTimer);
+          this.haptics.success();
+          this.view.set(PAYMENT_VIEW.PAID);
+        } else if (order.status === ORDER_STATUS.CANCELLED) {
+          clearTimeout(this.slowTimer);
+          this.haptics.warning();
+          this.view.set(PAYMENT_VIEW.NOT_COMPLETED);
+        } else {
+          this.checkLater(triesLeft);
+        }
+      },
+      error: () => this.checkLater(triesLeft),
+    });
+  }
+
+  private checkLater(triesLeft: number): void {
+    if (triesLeft <= 1) {
+      this.slow.set(true);
+      return;
+    }
+    this.orderTimer = setTimeout(() => this.checkOrder(triesLeft - 1), ORDER_CHECK_EVERY_MS);
   }
 
   private fail(error: unknown): void {
