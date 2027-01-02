@@ -49,7 +49,7 @@ export class OrderNotificationHandler implements NotificationHandler {
   }
 
   async build(event: OutboxEventRow): Promise<Notification | SKIP_REASON> {
-    const { orders, userIdentities, payments } = this.database.dao;
+    const { orders, userIdentities } = this.database.dao;
     const order = await orders.getById(Number((event.payload as { orderId?: string }).orderId));
     if (!order) {
       return SKIP_REASON.NO_ORDER;
@@ -58,7 +58,6 @@ export class OrderNotificationHandler implements NotificationHandler {
     if (!user) {
       return SKIP_REASON.NO_RECIPIENT;
     }
-    const payment = await payments.getByOrderId(order.id);
     const web = this.config.notifications.webBaseUrl;
     return {
       subject: NOTIFICATION_SUBJECT.ORDER,
@@ -74,7 +73,6 @@ export class OrderNotificationHandler implements NotificationHandler {
         currency: await this.currencyOf(order),
         total: order.totalAmount,
         items: await this.linesOf(order.id),
-        payBy: payment?.expiresAt,
       },
       links: {
         pay: `${web}${WEB_PATH.ORDERS}/${order.id}/${WEB_PATH.PAY}`,

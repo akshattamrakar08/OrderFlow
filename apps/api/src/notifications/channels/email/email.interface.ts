@@ -26,7 +26,6 @@ export interface OrderEmailContext extends EmailContextBase {
   placedOn: string;
   items: EmailLine[];
   total: string;
-  expiresAt: string;
   payUrl: string;
   orderUrl: string;
   newOrderUrl: string;

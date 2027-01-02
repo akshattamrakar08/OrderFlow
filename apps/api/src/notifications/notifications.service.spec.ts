@@ -81,9 +81,6 @@ function setup(
     customers: {
       getById: jest.fn().mockResolvedValue({ notifyByEmail: options.notifyByEmail ?? true }),
     },
-    payments: {
-      getByOrderId: jest.fn().mockResolvedValue({ expiresAt: new Date('2027-01-01T08:05:00Z') }),
-    },
     notificationTemplates: {
       getForEvent: jest
         .fn()
@@ -158,7 +155,6 @@ describe('NotificationsService', () => {
         currency: 'INR',
         total: 134_900,
         items: [{ name: 'Ceramic mug', quantity: 2, total: 134_900 }],
-        payBy: new Date('2027-01-01T08:05:00Z'),
       },
       links: {
         pay: 'http://localhost:4200/orders/10/pay',

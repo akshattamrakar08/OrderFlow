@@ -210,15 +210,15 @@ Order, payment and user changes write an event to `outbox_events` in the same tr
 
 An event is marked handled (`published_at`) only when no channel failed. A failure adds to `outbox_events.attempts`, is tried again next round, and after 5 stays in the table for a person to look at (`FAILED` rows in the log say why).
 
-| Event                                            | Notification                                                                                                   |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `ORDER_CREATED`                                  | We received your order, with a **Pay now** link                                                                |
-| `PAYMENT_INITIATED`                              | Your items are on hold until `expiresAt`, with a **Complete payment** link                                     |
-| `ORDER_CONFIRMED`                                | Payment received, order confirmed                                                                              |
-| `ORDER_CANCELLED`                                | The order was cancelled, and why: the payment did not go through, or the time to pay ran out (nothing charged) |
-| `PAYMENT_REFUNDED`                               | The money went back                                                                                            |
-| `USER_REGISTERED`, `USER_VERIFICATION_REQUESTED` | A 6 digit code to confirm the email (the second is a resend)                                                   |
-| `USER_CONFIRMED`                                 | Welcome: the account is confirmed                                                                              |
+| Event                                            | Notification                                                                                                                                  |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ORDER_CREATED`                                  | We received your order, with a **Pay now** link                                                                                               |
+| `PAYMENT_INITIATED`                              | Your order is waiting for payment, with a **Complete payment** link                                                                           |
+| `ORDER_CONFIRMED`                                | Payment received, order confirmed                                                                                                             |
+| `ORDER_CANCELLED`                                | The order was cancelled, and why: the payment did not go through, the time to pay ran out, an item sold out, or the hold on the items ran out |
+| `PAYMENT_REFUNDED`                               | The money went back                                                                                                                           |
+| `USER_REGISTERED`, `USER_VERIFICATION_REQUESTED` | A 6 digit code to confirm the email (the second is a resend)                                                                                  |
+| `USER_CONFIRMED`                                 | Welcome: the account is confirmed                                                                                                             |
 
 `PAYMENT_SUCCEEDED`, `PAYMENT_FAILED`, `PAYMENT_EXPIRED` and the inventory events send nothing (logged as `SKIPPED` / `NO_NOTIFICATION`), because the notification of the event that explains them already covers them. A customer who turned off `notify_by_email`, or an identity with no email address, gets no email (`SKIPPED` / `OPTED_OUT`, `NO_ADDRESS`).
 

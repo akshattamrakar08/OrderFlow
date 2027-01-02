@@ -22,7 +22,6 @@ function notification(overrides: Partial<Notification['recipient']> = {}): Notif
       currency: 'INR',
       total: 134_900,
       items: [{ name: 'Ceramic mug', quantity: 2, total: 134_900 }],
-      payBy: new Date('2027-01-01T08:05:00Z'),
     },
     links: {
       pay: 'http://localhost:4200/orders/10/pay',
@@ -55,7 +54,6 @@ describe('EmailChannel', () => {
       placedOn: '1 Jan 2027',
       items: [{ name: 'Ceramic mug', quantity: 2, total: '₹1,349.00' }],
       total: '₹1,349.00',
-      expiresAt: '1 Jan 2027, 1:35 pm',
       payUrl: 'http://localhost:4200/orders/10/pay',
       orderUrl: 'http://localhost:4200/orders/10',
       newOrderUrl: 'http://localhost:4200/orders/new',

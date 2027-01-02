@@ -413,10 +413,10 @@ describe('DAOs (integration)', () => {
       expect((await dao.inventory.getById(item.id))?.version).toBe(2);
     });
 
-    it('reserves stock only for the caller that read the current version', async () => {
+    it('reserves stock only while enough is available', async () => {
       const item = await newItem('reserve', 5);
-      expect(await dao.inventory.reserve(item.id, 2, item.version, ACTOR_ID)).toBe(true);
-      expect(await dao.inventory.reserve(item.id, 2, item.version, ACTOR_ID)).toBe(false);
+      expect(await dao.inventory.reserveAvailable(item.id, 2, ACTOR_ID)).toBe(true);
+      expect(await dao.inventory.reserveAvailable(item.id, 4, ACTOR_ID)).toBe(false);
       expect(await dao.inventory.getById(item.id)).toMatchObject({
         quantity: 5,
         available: 3,
@@ -425,25 +425,18 @@ describe('DAOs (integration)', () => {
       });
     });
 
-    it('lets only one of two concurrent reservations win', async () => {
-      const item = await newItem('race', 1);
-      const results = await Promise.all([
-        dao.inventory.reserve(item.id, 1, item.version, ACTOR_ID),
-        dao.inventory.reserve(item.id, 1, item.version, ACTOR_ID),
-      ]);
-      expect(results.filter(Boolean)).toHaveLength(1);
-      expect(await dao.inventory.getById(item.id)).toMatchObject({ available: 0, reserved: 1 });
-    });
-
-    it('never reserves more than is available', async () => {
-      const item = await newItem('short', 2);
-      expect(await dao.inventory.reserve(item.id, 3, item.version, ACTOR_ID)).toBe(false);
-      expect((await dao.inventory.getById(item.id))?.version).toBe(0);
+    it('lets exactly as many concurrent reservations win as there are units', async () => {
+      const item = await newItem('race', 3);
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () => dao.inventory.reserveAvailable(item.id, 1, ACTOR_ID)),
+      );
+      expect(results.filter(Boolean)).toHaveLength(3);
+      expect(await dao.inventory.getById(item.id)).toMatchObject({ available: 0, reserved: 3 });
     });
 
     it('releases reserved stock and sells it', async () => {
       const item = await newItem('flow', 4);
-      await dao.inventory.reserve(item.id, 3, item.version, ACTOR_ID);
+      await dao.inventory.reserveAvailable(item.id, 3, ACTOR_ID);
       expect(await dao.inventory.release(item.id, 1, ACTOR_ID)).toBe(true);
       expect(await dao.inventory.sell(item.id, 2, ACTOR_ID)).toBe(true);
       expect(await dao.inventory.getById(item.id)).toMatchObject({
