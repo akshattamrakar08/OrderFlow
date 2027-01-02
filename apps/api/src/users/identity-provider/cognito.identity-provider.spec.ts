@@ -22,26 +22,67 @@ const cognitoError = (name: string, message = name): Error =>
   Object.assign(new Error(message), { name });
 
 describe('CognitoIdentityProvider', () => {
-  it('signs up with the email and phone number as attributes and returns the subject', async () => {
+  it('creates the user without sending a message, then sets the password for good', async () => {
     const { provider, send } = setup();
-    send.mockResolvedValue({ UserSub: 'sub-1' });
+    send
+      .mockResolvedValueOnce({ User: { Attributes: [{ Name: 'sub', Value: 'sub-1' }] } })
+      .mockResolvedValueOnce({});
     await expect(
-      provider.signUp({
+      provider.createUser({
         username: 'a@b.co',
         password: 'pw',
         email: 'a@b.co',
         phoneNumber: '+14155550123',
       }),
     ).resolves.toEqual({ subject: 'sub-1' });
-    expect(sentInput(send)).toEqual({
-      ClientId: 'client-1',
+    expect(sentInput(send, 0)).toEqual({
+      UserPoolId: 'pool-1',
       Username: 'a@b.co',
-      Password: 'pw',
+      TemporaryPassword: 'pw',
+      MessageAction: 'SUPPRESS',
       UserAttributes: [
         { Name: 'email', Value: 'a@b.co' },
+        { Name: 'email_verified', Value: 'false' },
         { Name: 'phone_number', Value: '+14155550123' },
       ],
     });
+    expect(sentInput(send, 1)).toEqual({
+      UserPoolId: 'pool-1',
+      Username: 'a@b.co',
+      Password: 'pw',
+      Permanent: true,
+    });
+  });
+
+  it('deletes the user again when the password cannot be set', async () => {
+    const { provider, send } = setup();
+    send
+      .mockResolvedValueOnce({ User: { Attributes: [{ Name: 'sub', Value: 'sub-1' }] } })
+      .mockRejectedValueOnce(cognitoError('InvalidPasswordException', 'too short'))
+      .mockResolvedValueOnce({});
+    await expect(
+      provider.createUser({ username: 'a@b.co', password: 'pw', email: 'a@b.co' }),
+    ).rejects.toMatchObject({ failure: IDENTITY_PROVIDER_FAILURE.PASSWORD_REJECTED });
+    expect(send.mock.calls[2][0].constructor.name).toBe('AdminDeleteUserCommand');
+  });
+
+  it('disables a user, and enables one after marking the email verified', async () => {
+    const { provider, send } = setup();
+    send.mockResolvedValue({});
+    await provider.disableUser('a@b.co');
+    await provider.enableUser('a@b.co');
+    expect(sentInput(send, 0)).toEqual({ UserPoolId: 'pool-1', Username: 'a@b.co' });
+    expect(sentInput(send, 1)).toEqual({
+      UserPoolId: 'pool-1',
+      Username: 'a@b.co',
+      UserAttributes: [{ Name: 'email_verified', Value: 'true' }],
+    });
+    expect(sentInput(send, 2)).toEqual({ UserPoolId: 'pool-1', Username: 'a@b.co' });
+    expect(send.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+      'AdminDisableUserCommand',
+      'AdminUpdateUserAttributesCommand',
+      'AdminEnableUserCommand',
+    ]);
   });
 
   it('signs in with the password flow and returns the tokens', async () => {
@@ -77,16 +118,14 @@ describe('CognitoIdentityProvider', () => {
   it('sends the admin calls with the user pool', async () => {
     const { provider, send } = setup();
     send.mockResolvedValue({});
-    await provider.adminConfirmSignUp('a@b.co');
     await provider.addToGroup('a@b.co', IDENTITY_GROUP.CUSTOMER);
     await provider.deleteUser('sub-1');
-    expect(sentInput(send, 0)).toEqual({ UserPoolId: 'pool-1', Username: 'a@b.co' });
-    expect(sentInput(send, 1)).toEqual({
+    expect(sentInput(send, 0)).toEqual({
       UserPoolId: 'pool-1',
       Username: 'a@b.co',
       GroupName: 'customer',
     });
-    expect(sentInput(send, 2)).toEqual({ UserPoolId: 'pool-1', Username: 'sub-1' });
+    expect(sentInput(send, 1)).toEqual({ UserPoolId: 'pool-1', Username: 'sub-1' });
   });
 
   it('signs out and revokes with the right token', async () => {
@@ -94,14 +133,8 @@ describe('CognitoIdentityProvider', () => {
     send.mockResolvedValue({});
     await provider.signOut('access');
     await provider.revokeRefreshToken('refresh');
-    await provider.confirmSignUp('a@b.co', '123456');
     expect(sentInput(send, 0)).toEqual({ AccessToken: 'access' });
     expect(sentInput(send, 1)).toEqual({ ClientId: 'client-1', Token: 'refresh' });
-    expect(sentInput(send, 2)).toEqual({
-      ClientId: 'client-1',
-      Username: 'a@b.co',
-      ConfirmationCode: '123456',
-    });
   });
 
   it.each([
@@ -110,8 +143,6 @@ describe('CognitoIdentityProvider', () => {
     ['NotAuthorizedException', IDENTITY_PROVIDER_FAILURE.INVALID_CREDENTIALS],
     ['UserNotFoundException', IDENTITY_PROVIDER_FAILURE.INVALID_CREDENTIALS],
     ['UserNotConfirmedException', IDENTITY_PROVIDER_FAILURE.NOT_CONFIRMED],
-    ['CodeMismatchException', IDENTITY_PROVIDER_FAILURE.CODE_MISMATCH],
-    ['ExpiredCodeException', IDENTITY_PROVIDER_FAILURE.CODE_EXPIRED],
     ['InvalidParameterException', IDENTITY_PROVIDER_FAILURE.INVALID_INPUT],
     ['TooManyRequestsException', IDENTITY_PROVIDER_FAILURE.TOO_MANY_REQUESTS],
     ['SomethingNewException', IDENTITY_PROVIDER_FAILURE.UNAVAILABLE],
@@ -124,12 +155,22 @@ describe('CognitoIdentityProvider', () => {
   it('keeps the policy text of a rejected password, and only that', async () => {
     const { provider, send } = setup();
     send.mockRejectedValue(cognitoError('InvalidPasswordException', 'Password needs a number'));
-    await expect(provider.signUp({ username: 'a@b.co', password: 'pw' })).rejects.toMatchObject({
+    await expect(
+      provider.createUser({ username: 'a@b.co', password: 'pw', email: 'a@b.co' }),
+    ).rejects.toMatchObject({
       failure: IDENTITY_PROVIDER_FAILURE.PASSWORD_REJECTED,
       detail: 'Password needs a number',
     });
     send.mockRejectedValue(cognitoError('NotAuthorizedException', 'secret detail'));
     await expect(provider.signIn('a@b.co', 'pw')).rejects.toMatchObject({ detail: undefined });
+  });
+
+  it('tells a disabled user from a wrong password', async () => {
+    const { provider, send } = setup();
+    send.mockRejectedValue(cognitoError('NotAuthorizedException', 'User is disabled.'));
+    await expect(provider.signIn('a@b.co', 'pw')).rejects.toMatchObject({
+      failure: IDENTITY_PROVIDER_FAILURE.ACCOUNT_DISABLED,
+    });
   });
 
   it('reports a refresh token Cognito refuses as an invalid token, not as bad credentials', async () => {

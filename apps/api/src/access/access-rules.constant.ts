@@ -42,6 +42,12 @@ export const DEFAULT_ACCESS_RULES: AccessRule[] = [
     mode: ACCESS_MODE.PUBLIC,
   },
   {
+    path: route(CUSTOMER_ROUTE.BASE, CUSTOMER_ROUTE.RESEND_CONFIRMATION),
+    match: ROUTE_MATCH.EXACT,
+    methods: POST,
+    mode: ACCESS_MODE.PUBLIC,
+  },
+  {
     path: route(CUSTOMER_ROUTE.BASE, CUSTOMER_ROUTE.ME),
     match: ROUTE_MATCH.PREFIX,
     mode: ACCESS_MODE.AUTHENTICATED,

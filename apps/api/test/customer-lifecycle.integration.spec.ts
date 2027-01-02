@@ -70,6 +70,8 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
       );
 
   beforeAll(async () => {
+    process.env.COGNITO_AUTO_CONFIRM = 'true';
+    process.env.OUTBOX_POLL_INTERVAL_SECONDS = '0';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -172,14 +174,6 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
       .post('/auth/login')
       .send({ identifier: weak, password: 'alllowercase' })
       .expect(401);
-  });
-
-  it('needs an email or a phone number', async () => {
-    const response = await request(server)
-      .post('/customers/register')
-      .send({ password: PASSWORD, fullName: 'Nobody' })
-      .expect(400);
-    expect(response.body.code).toBe(ERROR_CODE.USER_CONTACT_REQUIRED);
   });
 
   it('answers a wrong password and an unknown user in the same way', async () => {
@@ -373,25 +367,34 @@ describe('customer lifecycle (integration: real Cognito on Floci, real MySQL)', 
     expect(rows.filter((row) => row.deletedAt === null)).toHaveLength(1);
   });
 
-  it('registers and signs in with a phone number alone', async () => {
+  it('registers with an email and an optional phone number, and signs in with the email', async () => {
     const phoneNumber = `${PHONE_PREFIX}${String(Date.now()).slice(-7)}`;
+    const withPhone = `${MARKER}-phone-${Date.now()}@example.com`;
     const registered = await request(server)
       .post('/customers/register')
-      .send({ phoneNumber, password: PASSWORD, fullName: 'Phone Only' });
+      .send({ email: withPhone, phoneNumber, password: PASSWORD, fullName: 'Has Phone' });
     expect(registered.status).toBe(201);
     expect(registered.body).toEqual({ id: expect.stringMatching(/^\d+$/), status: true });
     const login = await request(server)
       .post('/auth/login')
-      .send({ identifier: phoneNumber, password: PASSWORD })
+      .send({ identifier: withPhone, password: PASSWORD })
       .expect(200);
     const me = await request(server)
       .get('/customers/me')
       .set('Cookie', cookieHeader(cookiesOf(login)))
       .expect(200);
-    expect(me.body).toMatchObject({ phoneNumber, email: null });
+    expect(me.body).toMatchObject({ phoneNumber, email: withPhone });
     await request(server)
       .post('/customers/me/delete')
       .set('Cookie', cookieHeader(cookiesOf(login)))
       .expect(200, { status: true });
+  });
+
+  it('needs an email to register', async () => {
+    const response = await request(server)
+      .post('/customers/register')
+      .send({ phoneNumber: `${PHONE_PREFIX}1234567`, password: PASSWORD, fullName: 'No Email' })
+      .expect(400);
+    expect(response.body).toMatchObject({ code: ERROR_CODE.VALIDATION_FAILED });
   });
 });

@@ -14,6 +14,7 @@ const validEnv = {
   [ENV_VAR.COGNITO_USER_POOL_ID]: 'us-east-1_abc',
   [ENV_VAR.COGNITO_CLIENT_ID]: 'client-1',
   [ENV_VAR.COGNITO_ISSUER]: 'http://localhost:4566/us-east-1_abc',
+  [ENV_VAR.VERIFICATION_PEPPER]: 'test-pepper-test-pepper',
   [ENV_VAR.PAYMENT_PROVIDER]: 'STRIPE',
   [ENV_VAR.STRIPE_SECRET_KEY]: 'sk_test_x',
   [ENV_VAR.STRIPE_WEBHOOK_SECRET]: 'whsec_x',
@@ -55,6 +56,7 @@ describe('loadAppConfig', () => {
         endpoint: undefined,
         autoConfirm: false,
       },
+      verificationPepper: 'test-pepper-test-pepper',
       cookies: { secure: true, sameSite: COOKIE_SAME_SITE.STRICT, domain: undefined },
     });
     expect(config.tls).toBeUndefined();
@@ -70,6 +72,16 @@ describe('loadAppConfig', () => {
     expect(() => loadAppConfig({ ...validEnv, [ENV_VAR.TLS_KEY_PATH]: '/k.pem' })).toThrow(
       /must be set together/,
     );
+  });
+
+  it('needs a pepper for one-time codes of at least 16 characters', () => {
+    const { [ENV_VAR.VERIFICATION_PEPPER]: omitted, ...without } = validEnv;
+    void omitted;
+    expect(() => loadAppConfig(without)).toThrow(new RegExp(ENV_VAR.VERIFICATION_PEPPER));
+    expect(() => loadAppConfig({ ...validEnv, [ENV_VAR.VERIFICATION_PEPPER]: 'short' })).toThrow(
+      new RegExp(ENV_VAR.VERIFICATION_PEPPER),
+    );
+    expect(loadAppConfig(validEnv).auth.verificationPepper).toBe('test-pepper-test-pepper');
   });
 
   it('reads the cookie and auto-confirm switches', () => {

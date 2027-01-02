@@ -1,4 +1,12 @@
-import type { EVENT_LOG_STATUS, NOTIFICATION_CHANNEL, NotificationTemplateRow } from '@datastore';
+import type {
+  EVENT_LOG_STATUS,
+  NOTIFICATION_CHANNEL,
+  NotificationTemplateRow,
+  ORDER_CANCEL_REASON,
+  OUTBOX_EVENT_TYPE,
+  OutboxEventRow,
+} from '@datastore';
+import type { NOTIFICATION_SUBJECT, SKIP_REASON } from '../enums/notifications.enum';
 
 export interface NotificationRecipient {
   userIdentityId: number;
@@ -16,9 +24,13 @@ export interface NotificationLine {
   total: number;
 }
 
-/** What happened and to whom, with no wording and no layout: each channel decides how to say it. */
-export interface Notification {
+interface NotificationBase {
   recipient: NotificationRecipient;
+}
+
+/** Something that happened to an order. */
+export interface OrderNotification extends NotificationBase {
+  subject: NOTIFICATION_SUBJECT.ORDER;
   order: {
     id: number;
     createdAt: Date;
@@ -30,6 +42,31 @@ export interface Notification {
     payBy?: Date;
   };
   links: { pay: string; order: string; newOrder: string };
+}
+
+/** Something about the person's account: a code to confirm the email, or a welcome. */
+export interface AccountNotification extends NotificationBase {
+  subject: NOTIFICATION_SUBJECT.ACCOUNT;
+  /** The one-time code, when this notification carries one. */
+  code?: string;
+  codeMinutes?: number;
+  links: { home: string };
+}
+
+/** What happened and to whom, with no wording and no layout: each channel decides how to say it. */
+export type Notification = OrderNotification | AccountNotification;
+
+/**
+ * Knows one group of events (the order ones, the account ones): how to find who it is for and
+ * what happened, and which payload keys must not outlive sending (a one-time code).
+ */
+export interface NotificationHandler {
+  readonly events: readonly OUTBOX_EVENT_TYPE[];
+  /** Payload keys removed from the event once it is handled. */
+  readonly redact: readonly string[];
+  /** For events that have one template per reason (a cancelled order). */
+  cancelReason?(event: OutboxEventRow): ORDER_CANCEL_REASON | undefined;
+  build(event: OutboxEventRow): Promise<Notification | SKIP_REASON>;
 }
 
 export interface DeliveryResult {

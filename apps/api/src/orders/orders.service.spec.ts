@@ -104,7 +104,7 @@ describe('OrdersService', () => {
         TRANSACTION,
       );
       expect(outboxEvents.add).toHaveBeenCalledWith(
-        expect.objectContaining({ aggregateId: 10, type: OUTBOX_EVENT_TYPE.ORDER_CREATED }),
+        expect.objectContaining({ resourceId: 10, type: OUTBOX_EVENT_TYPE.ORDER_CREATED }),
         TRANSACTION,
       );
     });

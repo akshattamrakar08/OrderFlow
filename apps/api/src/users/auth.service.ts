@@ -1,7 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtVerifier } from '@utility/auth';
 import { DomainError, ERROR_CODE } from '@utility/errors';
+import { Inject } from '@nestjs/common';
+import type { DatabaseConnection } from '@datastore';
+import { USER_IDENTITY_STATUS } from '@datastore';
+import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
+import { IDENTITY_PROVIDER_FAILURE } from './enums/auth.enum';
 import { IdentityProvider } from './identity-provider/identity-provider';
+import { IdentityProviderError } from './identity-provider/identity-provider.error';
 import { toDomainError } from './identity-provider/provider-failure.mapper';
 import type { TokenSet } from './interfaces/auth.interface';
 import type { SessionUser } from './interfaces/users.interface';
@@ -17,6 +23,7 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
+    @Inject(DATASTORE_TOKEN.DATABASE) private readonly database: DatabaseConnection,
     private readonly provider: IdentityProvider,
     private readonly verifier: JwtVerifier,
     private readonly sessions: UserSessionService,
@@ -34,11 +41,34 @@ export class AuthService {
   async login(identifier: string, password: string): Promise<LoginResult> {
     const tokens = await this.provider
       .signIn(identifier.trim(), password)
-      .catch((error: unknown) => {
-        throw toDomainError(error);
+      .catch(async (error: unknown) => {
+        throw await this.explainDisabled(identifier, error);
       });
     const user = await this.sessions.resolve(await this.verifier.verify(tokens.accessToken));
     return { tokens, user };
+  }
+
+  /**
+   * Cognito keeps a user disabled until they confirm their email, and says only "disabled". We
+   * know why: a user waiting for their code gets the "confirm your account" answer, so the web
+   * app can take them to the code screen; anyone else gets what Cognito meant.
+   */
+  private async explainDisabled(identifier: string, error: unknown): Promise<unknown> {
+    if (
+      !(error instanceof IdentityProviderError) ||
+      error.failure !== IDENTITY_PROVIDER_FAILURE.ACCOUNT_DISABLED
+    ) {
+      return toDomainError(error);
+    }
+    const value = identifier.trim();
+    const { userIdentities } = this.database.dao;
+    const identity = value.includes('@')
+      ? await userIdentities.getByEmail(value.toLowerCase())
+      : await userIdentities.getByPhoneNumber(value);
+    if (identity?.status === USER_IDENTITY_STATUS.PENDING_CONFIRMATION) {
+      return new DomainError(ERROR_CODE.AUTH_ACCOUNT_NOT_CONFIRMED, 'Account is not confirmed');
+    }
+    return toDomainError(error);
   }
 
   /**

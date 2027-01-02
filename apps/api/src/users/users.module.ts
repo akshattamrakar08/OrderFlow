@@ -5,6 +5,7 @@ import { ConfigModule } from '../config/config.module';
 import { CONFIG_TOKEN } from '../config/enums/config.enum';
 import { AppConfig } from '../config/interfaces/app-config.interface';
 import { DatastoreModule } from '../datastore/datastore.module';
+import { VerificationModule } from '../verification/verification.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { CognitoIdentityProvider } from './identity-provider/cognito.identity-provider';
@@ -20,7 +21,7 @@ import { UsersService } from './users.service';
  * checks are in the `access` module, which uses what this one exports.
  */
 @Module({
-  imports: [ConfigModule, DatastoreModule],
+  imports: [ConfigModule, DatastoreModule, VerificationModule],
   controllers: [AuthController],
   providers: [
     {

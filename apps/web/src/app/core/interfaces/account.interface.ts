@@ -15,7 +15,7 @@ export interface Customer {
 
 export interface RegisterRequest {
   fullName: string;
-  email?: string;
+  email: string;
   phoneNumber?: string;
   password: string;
 }
@@ -23,6 +23,10 @@ export interface RegisterRequest {
 export interface ConfirmRequest {
   identifier: string;
   code: string;
+}
+
+export interface ResendConfirmationRequest {
+  identifier: string;
 }
 
 export interface LoginRequest {

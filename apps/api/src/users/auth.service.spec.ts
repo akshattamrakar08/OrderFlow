@@ -1,3 +1,4 @@
+import { USER_IDENTITY_STATUS } from '@datastore';
 import { DomainError, ERROR_CODE } from '@utility/errors';
 import { AuthService } from './auth.service';
 import { IDENTITY_PROVIDER_FAILURE } from './enums/auth.enum';
@@ -17,9 +18,19 @@ function setup() {
     verify: jest.fn().mockResolvedValue({ subject: 'sub-1', groups: ['customer'] }),
   };
   const sessions = { resolve: jest.fn().mockResolvedValue(USER) };
-  const service = new AuthService(provider as never, verifier as never, sessions as never);
+  const userIdentities = {
+    getByEmail: jest.fn().mockResolvedValue(undefined),
+    getByPhoneNumber: jest.fn().mockResolvedValue(undefined),
+  };
+  const database = { dao: { userIdentities } };
+  const service = new AuthService(
+    database as never,
+    provider as never,
+    verifier as never,
+    sessions as never,
+  );
   jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
-  return { service, provider, verifier, sessions };
+  return { service, provider, verifier, sessions, userIdentities };
 }
 
 describe('AuthService.login', () => {
@@ -51,6 +62,32 @@ describe('AuthService.login', () => {
     await expect(service.login('a@b.co', 'pw')).rejects.toMatchObject({
       code: ERROR_CODE.CUSTOMER_SUSPENDED,
     });
+  });
+});
+
+describe('AuthService.login for a disabled provider user', () => {
+  const disabled = () => new IdentityProviderError(IDENTITY_PROVIDER_FAILURE.ACCOUNT_DISABLED);
+
+  it('says "not confirmed" to a user who is waiting for their code', async () => {
+    const { service, provider, userIdentities } = setup();
+    provider.signIn.mockRejectedValue(disabled());
+    userIdentities.getByEmail.mockResolvedValue({
+      status: USER_IDENTITY_STATUS.PENDING_CONFIRMATION,
+    });
+    await expect(service.login('Ada@Example.com', 'pw')).rejects.toMatchObject({
+      code: ERROR_CODE.AUTH_ACCOUNT_NOT_CONFIRMED,
+    });
+    expect(userIdentities.getByEmail).toHaveBeenCalledWith('ada@example.com');
+  });
+
+  it('says "disabled" to anyone else, and looks a phone number up as a phone number', async () => {
+    const { service, provider, userIdentities } = setup();
+    provider.signIn.mockRejectedValue(disabled());
+    userIdentities.getByPhoneNumber.mockResolvedValue({ status: USER_IDENTITY_STATUS.ACTIVE });
+    await expect(service.login('+14155550123', 'pw')).rejects.toMatchObject({
+      code: ERROR_CODE.AUTH_ACCOUNT_DISABLED,
+    });
+    expect(userIdentities.getByPhoneNumber).toHaveBeenCalledWith('+14155550123');
   });
 });
 

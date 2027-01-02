@@ -25,7 +25,7 @@ export interface UserDetailsChanges {
 
 export interface RegisterUserInput extends UserDetailsChanges {
   persona: SignInPersona;
-  email?: string;
+  email: string;
   phoneNumber?: string;
   password: string;
 }

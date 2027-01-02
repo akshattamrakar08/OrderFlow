@@ -10,7 +10,10 @@ function setup(email: object | undefined = { user: 'a', password: 'b', fromName:
     recordFailure: jest.fn().mockResolvedValue(undefined),
   };
   const outboxEventLogs = { add: jest.fn().mockResolvedValue(undefined) };
-  const notifications = { handle: jest.fn().mockResolvedValue([SENT]) };
+  const notifications = {
+    handle: jest.fn().mockResolvedValue([SENT]),
+    redactionsOf: jest.fn().mockReturnValue([]),
+  };
   const actors = { getActorId: jest.fn().mockResolvedValue(77) };
   const config = { notifications: { pollIntervalSeconds: 5, email } };
   const publisher = new OutboxPublisher(
@@ -32,8 +35,8 @@ describe('OutboxPublisher', () => {
     expect(await publisher.publish()).toBe(2);
     expect(notifications.handle.mock.calls.map(([event]) => event.id)).toEqual([1, 2]);
     expect(outboxEvents.markPublished.mock.calls).toEqual([
-      [1, 77],
-      [2, 77],
+      [1, 77, []],
+      [2, 77, []],
     ]);
     expect(outboxEventLogs.add).toHaveBeenCalledWith({
       outboxEventId: 1,
@@ -71,7 +74,7 @@ describe('OutboxPublisher', () => {
     expect(await publisher.publish()).toBe(1);
     expect(outboxEvents.recordFailure).toHaveBeenCalledWith(1, 77);
     expect(outboxEvents.markPublished).toHaveBeenCalledTimes(1);
-    expect(outboxEvents.markPublished).toHaveBeenCalledWith(2, 77);
+    expect(outboxEvents.markPublished).toHaveBeenCalledWith(2, 77, []);
     expect(outboxEventLogs.add).toHaveBeenCalledWith(
       expect.objectContaining({
         outboxEventId: 1,
@@ -91,7 +94,7 @@ describe('OutboxPublisher', () => {
     expect(outboxEventLogs.add).toHaveBeenCalledWith(
       expect.objectContaining({ channel: undefined, status: EVENT_LOG_STATUS.SKIPPED }),
     );
-    expect(outboxEvents.markPublished).toHaveBeenCalledWith(1, 77);
+    expect(outboxEvents.markPublished).toHaveBeenCalledWith(1, 77, []);
   });
 
   it('records a failure when handling itself throws', async () => {
@@ -107,7 +110,7 @@ describe('OutboxPublisher', () => {
     outboxEvents.getPending.mockResolvedValue([{ id: 1, attempts: 0 }]);
     outboxEventLogs.add.mockRejectedValue(new Error('db hiccup'));
     expect(await publisher.publish()).toBe(1);
-    expect(outboxEvents.markPublished).toHaveBeenCalledWith(1, 77);
+    expect(outboxEvents.markPublished).toHaveBeenCalledWith(1, 77, []);
   });
 
   it('does not overlap itself', async () => {
@@ -133,5 +136,13 @@ describe('OutboxPublisher', () => {
     const { publisher } = setup(undefined);
     publisher.onApplicationBootstrap();
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('has the code removed from the event when it is published', async () => {
+    const { outboxEvents, notifications, publisher } = setup();
+    notifications.redactionsOf.mockReturnValue(['code']);
+    outboxEvents.getPending.mockResolvedValue([{ id: 1, attempts: 0 }]);
+    await publisher.publish();
+    expect(outboxEvents.markPublished).toHaveBeenCalledWith(1, 77, ['code']);
   });
 });

@@ -74,6 +74,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         issuer: 'http://localhost:4566/us-east-1_test',
         autoConfirm: false,
       },
+      verificationPepper: 'test-pepper-test-pepper',
       cookies: { secure: false, sameSite: COOKIE_SAME_SITE.STRICT },
     },
   };

@@ -1,5 +1,15 @@
 @use '../auth';
 
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .code {
   font-size: var(--fs-3);
   letter-spacing: 0.3em;

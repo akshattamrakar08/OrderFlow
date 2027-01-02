@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { messageOf } from '@core/utils/api-error';
+import { API_ERROR_CODE } from '@core/enums/api-error-code.enum';
+import { apiErrorOf, messageOf } from '@core/utils/api-error';
 import { Haptics } from '@core/services/haptics';
 import { Session } from '@core/services/session';
 import { Button } from '@shared/ui/button/button';
@@ -42,8 +43,14 @@ export class Login {
       },
       error: (error: unknown) => {
         this.haptics.warning();
-        this.error.set(messageOf(error));
         this.loading.set(false);
+        if (apiErrorOf(error)?.code === API_ERROR_CODE.AUTH_ACCOUNT_NOT_CONFIRMED) {
+          void this.router.navigate(['/confirm'], {
+            queryParams: { identifier: this.form.controls.identifier.value.trim() },
+          });
+          return;
+        }
+        this.error.set(messageOf(error));
       },
     });
   }

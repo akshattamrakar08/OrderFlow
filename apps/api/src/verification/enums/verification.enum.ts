@@ -1,0 +1,22 @@
+export enum VERIFICATION_CODE {
+  LENGTH = 6,
+  TTL_MINUTES = 10,
+}
+
+export enum VERIFICATION_GUESS {
+  MAX_WRONG = 5,
+}
+
+export enum VERIFICATION_RESEND {
+  COOLDOWN_SECONDS = 60,
+  MAX_PER_WINDOW = 5,
+}
+
+export enum VERIFICATION_WINDOW {
+  RESEND_MINUTES = 60,
+}
+
+export enum TIME_UNIT {
+  MILLIS_PER_SECOND = 1_000,
+  MILLIS_PER_MINUTE = 60_000,
+}

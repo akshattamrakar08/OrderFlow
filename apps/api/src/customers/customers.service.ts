@@ -5,6 +5,7 @@ import { DomainError, ERROR_CODE } from '@utility/errors';
 import { UsersService } from '../users/users.service';
 import { DATASTORE_TOKEN } from '../datastore/enums/datastore.enum';
 import type { ConfirmCustomerRequestDto } from './dto/confirm-customer.request.dto';
+import type { ResendConfirmationRequestDto } from './dto/resend-confirmation.request.dto';
 import { CustomerResponseDto } from './dto/customer.response.dto';
 import type { RegisterCustomerRequestDto } from './dto/register-customer.request.dto';
 import type { UpdateCustomerRequestDto } from './dto/update-customer.request.dto';
@@ -57,6 +58,10 @@ export class CustomersService {
 
   confirm(request: ConfirmCustomerRequestDto): Promise<void> {
     return this.users.confirm(request.identifier, request.code);
+  }
+
+  resendConfirmation(request: ResendConfirmationRequestDto): Promise<void> {
+    return this.users.resendConfirmation(request.identifier);
   }
 
   async get(session: AuthenticatedCustomer): Promise<CustomerResponseDto> {

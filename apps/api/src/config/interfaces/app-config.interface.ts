@@ -41,6 +41,8 @@ export interface AppConfig {
       endpoint?: string;
       autoConfirm: boolean;
     };
+    /** Secret mixed into the stored hash of every one-time code, so a copy of the table cannot be used to guess them. */
+    verificationPepper: string;
     cookies: {
       secure: boolean;
       sameSite: COOKIE_SAME_SITE;

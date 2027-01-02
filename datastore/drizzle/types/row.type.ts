@@ -16,6 +16,7 @@ import type { processedMessages } from '../schema/processed-messages.schema';
 import type { systemUsers } from '../schema/system-users.schema';
 import type { userIdentities } from '../schema/user-identities.schema';
 import type { userIdentityAssociations } from '../schema/user-identity-associations.schema';
+import type { verificationChallenges } from '../schema/verification-challenges.schema';
 
 // Plain row shapes (select) and insert shapes, one pair per table.
 // Apps depend on these names only; they must exist in any replacement ORM folder.
@@ -72,6 +73,9 @@ export type NewAddressRow = typeof addresses.$inferInsert;
 
 export type AddressAssociationRow = typeof addressAssociations.$inferSelect;
 export type NewAddressAssociationRow = typeof addressAssociations.$inferInsert;
+
+export type VerificationChallengeRow = typeof verificationChallenges.$inferSelect;
+export type NewVerificationChallengeRow = typeof verificationChallenges.$inferInsert;
 
 export type Changes<NewRow> = Partial<
   Omit<

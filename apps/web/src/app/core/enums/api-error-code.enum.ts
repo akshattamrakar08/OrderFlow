@@ -1,5 +1,6 @@
 /** The API's error codes the app reacts to. The full list is in the API's `ERROR_CODE`. */
 export enum API_ERROR_CODE {
+  AUTH_ACCOUNT_NOT_CONFIRMED = 3005,
   PAYMENT_NOT_FOUND = 8002,
   PAYMENT_ORDER_NOT_PAYABLE = 8003,
   PAYMENT_STOCK_CHANGED = 8004,

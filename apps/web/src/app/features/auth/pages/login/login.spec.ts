@@ -60,6 +60,23 @@ describe('Login', () => {
     expect(navigate).toHaveBeenCalledWith('/');
   });
 
+  it('takes a user who has not confirmed yet to the code page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const { fill, submit } = render();
+    fill('#identifier', ' ada@example.com ');
+    fill('#password', 'Correct-horse-9');
+    submit();
+    http
+      .expectOne('/auth/login')
+      .flush(
+        { code: 3005, status: 403, message: 'Please confirm your account before signing in.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    expect(navigate).toHaveBeenCalledWith(['/confirm'], {
+      queryParams: { identifier: 'ada@example.com' },
+    });
+  });
+
   it('shows the server message when sign-in fails', () => {
     const { fixture, element, fill, submit } = render();
     fill('#identifier', 'ada@example.com');

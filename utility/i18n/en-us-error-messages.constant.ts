@@ -33,12 +33,17 @@ export const EN_US_ERROR_MESSAGES: Record<ERROR_CODE, string> = {
   [ERROR_CODE.AUTH_CONFIRMATION_CODE_EXPIRED]:
     'The confirmation code has expired. Request a new one.',
   [ERROR_CODE.AUTH_ROLE_NOT_ALLOWED]: 'Your role does not allow this.',
+  [ERROR_CODE.AUTH_CONFIRMATION_CODE_LOCKED]:
+    'Too many wrong codes. Request a new code to try again.',
+  [ERROR_CODE.AUTH_CONFIRMATION_RESEND_TOO_SOON]:
+    'A code was just sent. Please wait a moment before asking for another.',
+  [ERROR_CODE.AUTH_CONFIRMATION_RESEND_LIMIT]:
+    'Too many codes were requested. Please try again later.',
 
   [ERROR_CODE.CUSTOMER_NOT_FOUND]: 'We could not find this customer.',
   [ERROR_CODE.CUSTOMER_SUSPENDED]: 'This customer account is suspended.',
 
   [ERROR_CODE.USER_NOT_FOUND]: 'We could not find this user.',
-  [ERROR_CODE.USER_CONTACT_REQUIRED]: 'Enter an email address or a phone number.',
   [ERROR_CODE.USER_EMAIL_TAKEN]: 'This email address is already registered.',
   [ERROR_CODE.USER_PHONE_TAKEN]: 'This phone number is already registered.',
 

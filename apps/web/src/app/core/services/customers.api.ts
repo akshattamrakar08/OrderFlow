@@ -6,6 +6,7 @@ import {
   Customer,
   CustomerChanges,
   RegisterRequest,
+  ResendConfirmationRequest,
 } from '../interfaces/account.interface';
 import { AddResult, StatusResult } from '../interfaces/api.interface';
 import { ApiClient } from './api-client';
@@ -22,6 +23,10 @@ export class CustomersApi {
 
   confirm(request: ConfirmRequest): Observable<void> {
     return this.api.post(`${API_PATH.CUSTOMERS}/confirm`, request);
+  }
+
+  resendConfirmation(request: ResendConfirmationRequest): Observable<void> {
+    return this.api.post(`${API_PATH.CUSTOMERS}/resend-confirmation`, request);
   }
 
   get(): Observable<Customer> {

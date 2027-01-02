@@ -577,7 +577,7 @@ describe('PaymentsService', () => {
       await service.start(USER, 10);
       expect(eventTypes(dao)).toEqual([OUTBOX_EVENT_TYPE.PAYMENT_INITIATED]);
       expect(dao.outboxEvents.add).toHaveBeenCalledWith(
-        expect.objectContaining({ aggregateId: 10 }),
+        expect.objectContaining({ resourceId: 10 }),
         TRANSACTION,
       );
     });

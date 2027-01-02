@@ -24,6 +24,7 @@ import { CustomersService } from './customers.service';
 import { ConfirmCustomerRequestDto } from './dto/confirm-customer.request.dto';
 import { CustomerResponseDto } from './dto/customer.response.dto';
 import { RegisterCustomerRequestDto } from './dto/register-customer.request.dto';
+import { ResendConfirmationRequestDto } from './dto/resend-confirmation.request.dto';
 import { UpdateCustomerRequestDto } from './dto/update-customer.request.dto';
 import { CUSTOMER_ROUTE } from './enums/customers.enum';
 
@@ -36,7 +37,7 @@ export class CustomersController {
   ) {}
 
   @Post(CUSTOMER_ROUTE.REGISTER)
-  @ApiOperation({ summary: 'Onboard a customer with an email or a phone number' })
+  @ApiOperation({ summary: 'Onboard a customer with an email (and optionally a phone number)' })
   @ApiCreatedResponse({ type: AddResponseDto })
   async register(@Body() body: RegisterCustomerRequestDto): Promise<AddResponseDto> {
     return added(await this.customersService.register(body));
@@ -48,6 +49,14 @@ export class CustomersController {
   @ApiNoContentResponse()
   confirm(@Body() body: ConfirmCustomerRequestDto): Promise<void> {
     return this.customersService.confirm(body);
+  }
+
+  @Post(CUSTOMER_ROUTE.RESEND_CONFIRMATION)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Send a new confirmation code' })
+  @ApiNoContentResponse()
+  resendConfirmation(@Body() body: ResendConfirmationRequestDto): Promise<void> {
+    return this.customersService.resendConfirmation(body);
   }
 
   @Get(CUSTOMER_ROUTE.ME)
