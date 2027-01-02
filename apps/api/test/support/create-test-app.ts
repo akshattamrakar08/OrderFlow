@@ -62,6 +62,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       queuePrefix: 'test-',
       publishIntervalSeconds: 0,
     },
+    workflow: { stockHoldSeconds: 60, stockHoldMaxSeconds: 180 },
     notifications: { webBaseUrl: 'http://localhost:4200' },
     payments: {
       reservationTtlSeconds: 300,

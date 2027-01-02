@@ -61,6 +61,12 @@ export interface AppConfig {
     /** How often the outbox is read and its events put on the queues; 0 turns it off. */
     publishIntervalSeconds: number;
   };
+  workflow: {
+    /** How long the stock of an order stays held once the customer presses Pay. */
+    stockHoldSeconds: number;
+    /** The most the hold can be stretched to (a slow bank step), counted from the first hold. */
+    stockHoldMaxSeconds: number;
+  };
   notifications: {
     /** Where the web app is, for the links in emails. */
     webBaseUrl: string;

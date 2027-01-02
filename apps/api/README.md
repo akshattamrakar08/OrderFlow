@@ -182,6 +182,18 @@ On SIGTERM or SIGINT readiness flips to not-ready at once. After the optional dr
 
 Feature modules live in `src/<module>/` (controller, service, `dto/`, `enums/`, `interfaces/`). `src/config/` validates the environment, `src/datastore/` creates the MySQL and Valkey connections from `@datastore` (modules that need them import `DatastoreModule`), and `src/common/` holds code specific to this app. Code every app needs (BigInt handling, `DomainError`, the exception filter, graceful shutdown, logging and telemetry setup) lives in [`utility/`](../../utility/README.md). See `.claude/CODE_STANDARDS.md`.
 
+### Reserve-first order workflow
+
+Stock is not held while a customer fills in payment details. The final Pay button first calls `POST /orders/:orderId/attempt-payment` (`WorkflowService`): it holds every item of the order in one transaction with a guarded `UPDATE ... WHERE available >= n` (`InventoryReservationService`, all or nothing, items in product order). `200` means the hold stands (`STOCK_HOLD_SECONDS`, default 60, recorded as `holdExpiresAt`) and the browser may go on to the payment provider. `409` (`INVENTORY_INSUFFICIENT_STOCK`) means the stock is gone: the order is cancelled with reason `OUT_OF_STOCK` and nothing must be charged. Repeating the call is safe.
+
+The `workflows` table holds one row per kind and resource (`ORDER_PAYMENT` for an order). `state` is validated by the per-kind enum (`ORDER_PAYMENT_STATE`: `READY`, `RESERVED`, `CONFIRMING`, `CONFIRMED`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`); `context` (JSON) is merged, never replaced; every transition is a guarded update on the current state, so repeated or out-of-order events do nothing twice. `OrderPaymentWorkflow` is the orchestrator and implements `Workflow`; `WorkflowFactory` finds the workflow that claims an event. It joins the results that arrive on the `workflow` queue:
+
+- `PAYMENT_SUCCEEDED` while `RESERVED`: `CONFIRMING` and an `INVENTORY_COMMIT_REQUESTED` event; the inventory consumer sells the units and reports `INVENTORY_COMMITTED`; the workflow then confirms the order (`ORDER_CONFIRMED`).
+- `PAYMENT_FAILED` / `PAYMENT_EXPIRED`: `CANCELLED`, the order is cancelled, and `INVENTORY_RELEASE_REQUESTED` gives the units back.
+- `PAYMENT_SUCCEEDED` after `CANCELLED`: `REFUND_PENDING` (the refund itself is the payments module's job).
+
+Until payments are rewired to this flow, the old `POST /payments` path still holds stock itself; an order with no workflow row is ignored by the workflow consumers.
+
 ### Notifications and the outbox
 
 Order, payment and user changes write an event to `outbox_events` in the same transaction as the change. Two modules move it on:

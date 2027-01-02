@@ -16,6 +16,8 @@ const DEFAULT_METRICS_PORT = 9464;
 const DEFAULT_AWS_REGION = 'us-east-1';
 const DEFAULT_RESERVATION_TTL_SECONDS = 300;
 const DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS = 30;
+const DEFAULT_STOCK_HOLD_SECONDS = 60;
+const DEFAULT_STOCK_HOLD_MAX_SECONDS = 180;
 const DEFAULT_OUTBOX_POLL_INTERVAL_SECONDS = 1;
 const DEFAULT_QUEUE_PREFIX = 'orderflow-';
 const DEFAULT_EMAIL_FROM_NAME = 'OrderFlow';
@@ -72,6 +74,8 @@ const envSchema = z.object({
   [ENV_VAR.TLS_CERT_PATH]: optionalString,
   [ENV_VAR.PAYMENT_PROVIDER]: z.enum(INTEGRATION_PROVIDER),
   [ENV_VAR.RESERVATION_TTL_SECONDS]: positiveInt.default(DEFAULT_RESERVATION_TTL_SECONDS),
+  [ENV_VAR.STOCK_HOLD_SECONDS]: positiveInt.default(DEFAULT_STOCK_HOLD_SECONDS),
+  [ENV_VAR.STOCK_HOLD_MAX_SECONDS]: positiveInt.default(DEFAULT_STOCK_HOLD_MAX_SECONDS),
   [ENV_VAR.PAYMENT_SWEEP_INTERVAL_SECONDS]: nonNegativeInt.default(
     DEFAULT_PAYMENT_SWEEP_INTERVAL_SECONDS,
   ),
@@ -185,6 +189,10 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       endpoint: values[ENV_VAR.SQS_ENDPOINT],
       queuePrefix: values[ENV_VAR.SQS_QUEUE_PREFIX],
       publishIntervalSeconds: values[ENV_VAR.OUTBOX_POLL_INTERVAL_SECONDS],
+    },
+    workflow: {
+      stockHoldSeconds: values[ENV_VAR.STOCK_HOLD_SECONDS],
+      stockHoldMaxSeconds: values[ENV_VAR.STOCK_HOLD_MAX_SECONDS],
     },
     notifications: {
       webBaseUrl: values[ENV_VAR.WEB_BASE_URL].replace(/\/+$/, ''),

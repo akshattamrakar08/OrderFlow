@@ -18,7 +18,11 @@ CREATE TABLE outbox_events (
                   'ORDER_CANCELLED',
                   'USER_REGISTERED',
                   'USER_VERIFICATION_REQUESTED',
-                  'USER_CONFIRMED'
+                  'USER_CONFIRMED',
+                  'INVENTORY_COMMIT_REQUESTED',
+                  'INVENTORY_RELEASE_REQUESTED',
+                  'INVENTORY_COMMITTED',
+                  'INVENTORY_RELEASED'
                 ) NOT NULL,
   payload       JSON NOT NULL,
   trace_context VARCHAR(255) NULL COMMENT 'W3C traceparent, so the publisher continues the trace',
